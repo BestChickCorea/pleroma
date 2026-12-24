@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: MPL-2.0
+# Every push and pull request: every test, then the firmware built from source with the pinned compiler. The files it made
+# are kept with the run, to try.
+name: Build and test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+        with:
+          submodules: recursive          # fm1-base, felucca-bsp
+          persist-credentials: false
+      - name: What the build needs
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq clang lld wasi-libc libclang-rt-18-dev-wasm32 python3-pil python3-numpy libfribidi0
+          tools/setup_open_tc.sh >> "$GITHUB_ENV"
+          base/tools/setup_toolchain.sh --only ac79-sdk
+      - name: Test and build
+        run: |
+          set -euo pipefail
+          ./build.sh
+          [ -f app/build/emu/app.wasm ] || { cat build/web.log; exit 1; }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pleroma-test-build
+          path: site/

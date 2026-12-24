@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pleroma Guide</title>
+<style>
+:root { --page: #f6f8f3; --ink: #0c2a1d; --dim: #4b6457; --line: #cfdcd1; --accent: #0b6b43; --card: #ffffff; --code: #e2ebe3; }
+@media (prefers-color-scheme: dark) { :root { --page: #0c2a1d; --ink: #f2fbf4; --dim: #a5cdb5; --line: #245540; --accent: #7ee8a0; --card: #123524; --code: #1b4632; } }
+* { box-sizing: border-box; }
+html { scroll-padding-top: 16px; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; }
+.wrap { max-width: 1100px; margin: 0 auto; padding: 24px max(4vw, 16px) 60px; display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 40px; }
+@media (max-width: 860px) { .wrap { grid-template-columns: minmax(0, 1fr); } nav.toc { position: static !important; } }
+nav.toc { position: sticky; top: 16px; align-self: start; font-size: 14px; }
+nav.toc ol { list-style: none; padding: 0; margin: 0; }
+nav.toc a { color: var(--dim); text-decoration: none; }
+nav.toc a:hover, nav.toc a:focus-visible { color: var(--accent); }
+h1 { font-size: 34px; letter-spacing: -.02em; margin: 0 0 4px; }
+.lede { color: var(--dim); margin: 0 0 18px; font-size: 17px; }
+h2 { font-size: 22px; margin: 40px 0 10px; padding-top: 8px; border-top: 1px solid var(--line); }
+p, li { max-width: 72ch; }
+a { color: var(--accent); }
+.note { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; margin: 14px 0; }
+.t { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; margin: 10px 0 16px; font-size: 15px; }
+th, td { text-align: left; vertical-align: top; padding: 7px 10px; border-bottom: 1px solid var(--line); }
+th { color: var(--dim); }
+kbd { font: 13px ui-monospace, monospace; background: var(--code); border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; }
+figure { margin: 14px 0; display: flex; gap: 18px; align-items: flex-start; flex-wrap: wrap; }
+figure img { width: 240px; height: 240px; image-rendering: pixelated; border-radius: 6px; box-shadow: 0 0 0 8px #111; margin: 8px; }
+figcaption { flex: 1 1 260px; }
+footer { margin-top: 48px; color: var(--dim); font-size: 14px; border-top: 1px solid var(--line); padding-top: 12px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav class="toc" aria-label="Contents"><ol>
+<li><a href="#start">Quick start</a></li><li><a href="#map">The map</a></li><li><a href="#pick">Picking grains</a></li><li><a href="#grain">The grains</a></li><li><a href="#rhythm">Rhythm</a></li><li><a href="#notes">Keys and scales</a></li><li><a href="#engines">Five engines</a></li><li><a href="#waves">Wavetables</a></li><li><a href="#fx">Effects</a></li><li><a href="#play">Playing</a></li><li><a href="#scenes">Scenes and saving</a></li><li><a href="#panel">The panel</a></li><li><a href="#see">Easier to see</a></li><li><a href="#midi">MIDI</a></li><li><a href="#install">Install, and go back</a></li><li><a href="#wrong">If something goes wrong</a></li><li><a href="#spec">Specifications</a></li>
+</ol></nav>
+<main>
+<h1>Pleroma</h1>
+<p class="lede">A grain synthesizer for the M-VAVE FM-1 that stores no samples. Guide for firmware {{VERSION}}, {{BUILD}}.</p>
+<div class="note"><b>Development build, not yet tried on a real FM-1.</b> Play it in the <a href="Pleroma Emulator.html">browser emulator</a> first. Before you install it, make a full copy of your FM-1 with <a href="https://github.com/jvitkauskas/m-flasher">M-Flasher</a>. It is unofficial: not made or endorsed by M-VAVE.</div>
+
+<h2 id="start">Quick start</h2>
+<ol><li>Hold a few keys. F01, FIRST LIGHT, begins to play.</li><li>Turn <b>PRESETS</b> to hear the other scenes. Each is a complete set-up.</li><li>Turn <b>KNOB 1</b> and <b>KNOB 2</b> to move the cursor over the map.</li><li>Press <b>PLAY/STOP</b> and let go of the keys: they stay. Now you have both hands for the knobs.</li><li>Turn <b>ALGORITHM</b>: the same place on the map, four ways to play it.</li></ol>
+
+<h2 id="map">The map</h2>
+<figure><img src="img/screen-map.png" alt="The map: 256 small marks, a crosshair and a circle around it" width="240" height="240"><figcaption>Every mark is a tiny sound, made as it plays. Left is <b>dark</b>, right is <b>bright</b>. Down is <b>calm</b>, up is <b>noisy and snappy</b>. A clock keeps picking one near the crosshair and plays a short grain of it at the pitch of each key you hold. The ones you are hearing grow and glow.</figcaption></figure>
+<div class="t"><table><tr><th>Knob</th><th>On the map</th></tr>
+<tr><td><b>KNOB 1</b></td><td>Left and right: dark to bright. Turn quickly to go far</td></tr>
+<tr><td><b>KNOB 2</b></td><td>Down and up: calm to noisy</td></tr>
+<tr><td><b>KNOB 3</b></td><td>Grains a second, 5 to 80. With a rhythm on, the length of a step instead</td></tr>
+<tr><td><b>KNOB 4</b></td><td>The circle: how far from the crosshair a grain may come. At 0 only the nearest plays</td></tr></table></div>
+<p><b>SELECT</b> sets the crosshair moving: <b>ORBIT</b> circles the place you chose, <b>WANDER</b> drifts about it. <b>LFO</b> has the speed and the size.</p>
+<figure><img src="img/screen-move.png" alt="The movement page: a circle with a dot travelling round it" width="240" height="240"><figcaption>The dot in the middle is where you put the cursor. The bright trail is where it is now.</figcaption></figure>
+
+<h2 id="pick">Picking grains</h2>
+<p><b>ALGORITHM</b> chooses, from any page.</p>
+<div class="t"><table><tr><th>Pick</th><th>What it does</th><th>Try it for</th></tr>
+<tr><td><b>LOOP</b></td><td>Eight choices, repeated. Now and then one changes. <b>REC</b> deals eight new ones</td><td>Riffs and grooves</td></tr>
+<tr><td><b>CHAIN</b></td><td>Each grain is chosen to sound like the one before</td><td>Drones that evolve</td></tr>
+<tr><td><b>SCATTER</b></td><td>Any in the circle, the middle more often</td><td>Clouds and rain</td></tr>
+<tr><td><b>SMOOTH</b></td><td>No grains: one steady FM voice for each note, gliding over the map</td><td>Leads and pads</td></tr></table></div>
+
+<h2 id="grain">The grains</h2>
+<figure><img src="img/screen-grain.png" alt="The grain page: three fading shapes, and the loop's eight steps" width="240" height="240"><figcaption>Press <b>ENV</b>.<ul><li><b>STRETCH</b>: at 0 each grain dies away as it likes, and slow rates have gaps. At full it lasts until the next.</li><li><b>CHANGE</b>: how often the loop swaps a step.</li><li><b>CLOCKS</b>: SHARED makes a chord pulse together. OWN lets each note go its own way.</li><li><b>PRESSURE</b>: how much leaning on a key widens the circle.</li></ul></figcaption></figure>
+
+<h2 id="rhythm">Rhythm</h2>
+<figure><img src="img/screen-pattern.png" alt="The pattern page: thirteen steps, five of them filled" width="240" height="240"><figcaption>Press <b>ARP</b> for the tempo, and again for the pattern.<ul><li><b>FREE</b> runs at the grain rate.</li><li><b>GRID</b> keeps to the tempo, from quarter notes to 64ths, with triplets and swing.</li><li><b>EUCLID</b> spreads a number of hits over a number of steps as evenly as they go. 3 over 8, 5 over 13 and 7 over 16 are good places to begin.</li></ul></figcaption></figure>
+
+<h2 id="notes">Keys and scales</h2>
+<figure><img src="img/screen-notes.png" alt="The notes page: an octave of piano keys with a scale lit" width="240" height="240"><figcaption>Press <b>SEQ</b>.<ul><li><b>KEY</b> and <b>SCALE</b> keep everything in tune, your own playing too. OFF leaves your notes alone.</li><li><b>NOTE SPREAD</b> lets grains leap above your note, on the scale. With LOOP, that turns one held key into a tune.</li><li><b>TRANSPOSE</b> moves everything, up to two octaves.</li></ul></figcaption></figure>
+
+<h2 id="engines">Five engines</h2>
+<figure><img src="img/screen-engines.png" alt="The engines page: five rows, each with its own shape and an on or off" width="240" height="240"><figcaption>Press <b>EDIT</b>. The map holds five kinds of sound, each with its own mark. <b>KNOB 1</b> chooses one and <b>KNOB 2</b> turns it on or off. With fewer on, the map is more of a piece; with all five it has the most variety.</figcaption></figure>
+
+<h2 id="waves">Wavetables</h2>
+<figure><img src="img/screen-waves.png" alt="Rows of small wave pictures, some lit" width="240" height="240"><figcaption>Press <b>EDIT</b> twice. All 128 waves are on the FM-1; there is nothing to load. <b>KNOB 1</b> and <b>KNOB 2</b> move about, <b>KNOB 3</b> lights or darkens a wave, <b>KNOB 4</b> its whole family. The wavetable grains use only the lit ones, each taking the closest to its own in brightness, so the map still tells the truth.</figcaption></figure>
+
+<h2 id="fx">Effects</h2>
+<p>Press <b>FX</b>. In order: <b>DRIVE</b> warms, then dirties. <b>CRUSH</b> is an old sampler. <b>ECHO</b> is two tapes that wobble. <b>SPACE</b> is the room. Each is off at 0.</p>
+
+<h2 id="play">Playing</h2>
+<ul><li>Up to four notes at once. A fifth takes the oldest one's place.</li><li><b>PLAY/STOP</b> is the latch. While it is on, the first key you press after letting go starts a new chord.</li><li><b>Lean on a key</b> to widen the circle. The lowest 20 keys feel it, F3 to C5; KNOB 4 does the same job.</li><li><b>OCT−</b> and <b>OCT+</b> move the keyboard; both together go back to 0.</li><li><b>SEL + PLAY</b> silences everything.</li></ul>
+
+<h2 id="scenes">Scenes and saving</h2>
+<p>F01 to F16 are built in, U01 to U16 are yours. <b>SEL</b> held while you turn PRESETS jumps between the two. <b>SEL + FX</b> compares your edit with the scene as saved.</p>
+<figure><img src="img/screen-save.png" alt="The save page: a place, and a name spelled out in boxes" width="240" height="240"><figcaption>Press <b>SAVE</b>, choose a place with PRESETS, name it with KNOB 1 and KNOB 2, and press <b>SAVE</b> again. It plays from memory at once. The lasting copy is written when the sound stops, because writing makes the FM-1 pause. <b>Wait for SAVED before you switch off.</b></figcaption></figure>
+<p>The scenes: First Light, Mosaic Groove, Glass Rain, Choir Swarm, Broken Radio, Bowed Metal, 13 Moons, Kalimba Clock, Deep Current, Paper Birds, Telegraph, Slow Breath, Smooth Orbit, Buzz Garden, Tin Parade, Fullness.</p>
+
+<h2 id="panel">The panel</h2>
+<div class="t"><table><tr><th>Control</th><th>What it does</th></tr>
+<tr><td><b>PRESETS</b></td><td>The scene. SEL held: jump between F and U</td></tr><tr><td><b>ALGORITHM</b></td><td>How grains are picked</td></tr><tr><td><b>SELECT</b></td><td>How the cursor moves</td></tr>
+<tr><td><b>HOME</b></td><td>The map</td></tr><tr><td><b>ENV</b></td><td>The grains</td></tr><tr><td><b>LFO</b></td><td>Movement</td></tr><tr><td><b>ARP</b></td><td>Rhythm. Again: the pattern</td></tr><tr><td><b>SEQ</b></td><td>Key, scale, spread, transpose</td></tr><tr><td><b>FX</b></td><td>Effects. With SEL: compare</td></tr><tr><td><b>EDIT</b></td><td>Engines. Again: the wavetables</td></tr>
+<tr><td><b>GLO</b></td><td>Settings. Held: large print</td></tr><tr><td><b>PLAY/STOP</b></td><td>The latch. With SEL: silence</td></tr><tr><td><b>REC</b></td><td>A new loop</td></tr><tr><td><b>SAVE</b></td><td>Keep the scene. Lit while there is something to keep</td></tr></table></div>
+
+<h2 id="see">Easier to see</h2>
+<figure><img src="img/screen-zoom.png" alt="Large print: four parameters with big values" width="240" height="240"><figcaption>Hold <b>GLO</b> and the page becomes four big values; the knobs still work. <b>GLO</b>, LARGE PRINT keeps it that way. Any knob you turn shows its value large for a moment.</figcaption></figure>
+<ul><li>Eight color themes. PHTHALO is this firmware's own; GRUVBOX, NORD, OCEAN, SOLARIZED and TOMORROW follow the Base16 schemes; HIGH DARK and PAPER have the most contrast.</li><li>The five engines differ in shape as well as color.</li><li>LOW MOTION slows the pictures down.</li><li>It speaks to a <a href="https://github.com/charlesvestal/fm1-reader">screen reader</a> on your computer.</li></ul>
+
+<h2 id="midi">MIDI</h2>
+<p>Notes come in over USB and the TRS jack, on every channel or the one you choose. The keys you play go out over USB. A MIDI clock coming in sets the tempo, and its Start begins the pattern again.</p>
+
+<h2 id="install">Install, and go back</h2>
+<ol><li>Once, make a full copy of your FM-1 with <a href="https://github.com/jvitkauskas/m-flasher">M-Flasher</a>.</li><li>Close your DAW and anything else that uses MIDI. Plug the FM-1 straight into the computer.</li><li>Open <a href="Pleroma Installer.html">Pleroma Installer.html</a> in Chrome or Edge, connect, and install.</li><li>If it is cut off, connect and install the same package again.</li></ol>
+<p>The FM-1's firmwares share one place for what they save, so changing firmware can lose what another one kept. To go back, install any other firmware the same way, or put your M-Flasher copy back.</p>
+
+<h2 id="wrong">If something goes wrong</h2>
+<div class="t"><table><tr><th>You see</th><th>Do this</th></tr>
+<tr><td>Noise or wrong colors on the screen</td><td>GLO, SCREEN SPEED, SAFE</td></tr>
+<tr><td>Notes drop out when it is busy</td><td>It is shedding notes to keep time; four come back after a rest. Fewer keys, or SPACE and ECHO lower</td></tr>
+<tr><td>It says KEPT and never SAVED</td><td>Something still sounds. SEL + PLAY, then wait a moment</td></tr>
+<tr><td>It starts, but no installer finds it</td><td>Switch it on with REC held: that opens its update mode</td></tr>
+<tr><td>It does not start</td><td>Let it fail twice. The third time it starts in a safe mode an installer can reach</td></tr>
+<tr><td>Nothing at all on USB</td><td><a href="https://github.com/jvitkauskas/m-unbricker">M-Unbricker</a>, with a second FM-1</td></tr></table></div>
+
+<h2 id="spec">Specifications</h2>
+<ul><li>256 patches of 12 bytes: 3 KB for the whole map</li><li>Five engines, 128 wavetables in 16 families, four effects</li><li>Four notes, each crossfading between two voices; 5 to 80 grains a second</li><li>44,117.6 Hz, stereo; both cores, or one if the second stops answering</li><li>14 scales, Euclidean patterns up to 16 steps, 40 to 240 BPM</li></ul>
+<footer>Pleroma is an unofficial firmware, not made or endorsed by M-VAVE. MPL-2.0. Built on fm1-base and felucca-bsp, with Julius Vitkauskas's pi32v2-llvm. The colour schemes follow the Base16 project's.</footer>
+</main></div></body></html>

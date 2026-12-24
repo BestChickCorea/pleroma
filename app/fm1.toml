@@ -15,6 +15,7 @@ tagline = "a grain synthesizer that stores no samples"
 repo = "https://github.com/BestChickCorea/pleroma"
 licence = "MPL-2.0"
 credits = ""
+screenshot = "docs/img/screen-map.png"
 author = "BestChickCorea"
 description = "Pleroma turns the M-VAVE FM-1 into a grain synthesizer that stores no samples. 256 tiny patches lie on a map, dark to bright and calm to noisy, and a clock plays the ones around your cursor. Five sound engines, 128 wavetables picked by their pictures, loops, Euclidean rhythms, scales, four effects, 16 scenes and 16 of your own. Phthalo green, and seven more color themes."
 tags = ["synth", "generative"]
