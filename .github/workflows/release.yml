@@ -3,7 +3,7 @@
 # came from, so anyone can check they were built from this source. As Subtract 101's (from fm1-base's template).
 #
 # To release X.Y: set APP_VERSION in app/app.h to it, write docs/release-notes.md, try that build on an FM-1, then
-# git tag vX.Y && git push origin vX.Y, or publish an empty release with that new tag on GitHub's own page: the files
+# git tag vX.Y && git push origin vX.Y (vX.Y-beta: marked as a pre-release), or publish an empty release with that new tag on GitHub's own page: the files
 # and the notes are put into it.
 name: Build and attest firmware
 
@@ -40,7 +40,7 @@ jobs:
           version=${GITHUB_REF_NAME#v}
           # X.Y or X.Y.Z. The package's identity is FM-1_365XXYYZZ from those numbers, so each release must raise
           # them, or installers see no newer version
-          [[ "$version" =~ ^[0-9]{1,2}\.[0-9]{1,2}(\.[0-9]{1,2})?$ ]] || { echo "Use vX.Y or vX.Y.Z"; exit 1; }
+          [[ "$version" =~ ^[0-9]{1,2}\.[0-9]{1,2}(\.[0-9]{1,2})?(-beta)?$ ]] || { echo "Use vX.Y, vX.Y.Z, or either with -beta"; exit 1; }
           ident() { local v=${1#v}; v=${v%%-*}; IFS=. read -r a b c <<< "$v"; printf '%02d%02d%02d' "$((10#$a))" "$((10#$b))" "$((10#${c:-0}))"; }
           last=$(gh api "repos/$GH_REPO/releases" --jq '[.[] | select(.draft | not)][0].tag_name // ""')
           if [[ -n "$last" && "$last" != "$GITHUB_REF_NAME" && ! "$(ident "$GITHUB_REF_NAME")" > "$(ident "$last")" ]]; then
@@ -95,6 +95,8 @@ jobs:
         cp app/build/$pkg.fwsc "$out/$pkg-$version.fwsc"
         cp app/build/$pkg.bin "$out/$pkg-$version-app.bin"
         cp app/build/firmware.json $out/
+        # the pages, for the web site (pages.yml)
+        (cd site && zip -q "../$out/$pkg-$version-pages.zip" "Pleroma Emulator.html" "Pleroma Guide.html")
         # the licences (ours, fm1-base's and felucca-bsp's, the SDK files' Apache-2.0) and the compiler that built it
         cp LICENSE $out/licences/LICENSE-pleroma.txt
         cp base/LICENSE $out/licences/LICENSE-fm1-base.txt
@@ -133,4 +135,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: gh release edit "$GITHUB_REF_NAME" --draft=false
+        run: |
+          pre=false; [[ "$GITHUB_REF_NAME" != *-beta ]] || pre=true
+          gh release edit "$GITHUB_REF_NAME" --draft=false --prerelease=$pre

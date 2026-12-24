@@ -1,6 +1,6 @@
 # the flash is never written while there is anything to hear, a key is down or the panel is in use
 wait 700
-turn PRESET 5
+turn SELECT 5
 wait 60
 expect slot 5
 key 7 down 100 0

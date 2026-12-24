@@ -10,7 +10,7 @@ shot screen-map.png
 turn K1 6
 wait 60
 shot screen-big.png
-turn SELECT 1
+turn PRESET 1
 wait 2500
 tap LFO
 wait 1200
@@ -18,7 +18,7 @@ shot screen-move.png
 tap ENV
 wait 300
 shot screen-grain.png
-turn PRESET 6
+turn SELECT 6
 wait 600
 tap ARP
 wait 200

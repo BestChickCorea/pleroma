@@ -4,7 +4,7 @@ A grain synthesizer firmware for the M-VAVE FM-1 that stores no samples. 256 tin
 calm to noisy. A clock keeps playing the ones around your cursor, at the pitch of the keys you hold. Inspired by IRCAM's
 CataRT. Unofficial: not made or endorsed by M-VAVE. MPL-2.0.
 
-> **Status: 0.1.0-dev, the first build. It has not yet run on a real FM-1.** Everything below was tested on a computer: the
+> **Status: 0.1.0-beta, the first build. It has not yet run on a real FM-1.** Everything below was tested on a computer: the
 > engine, the panel in the simulator, and the browser emulator. Make a full copy of your FM-1 with
 > [M-Flasher](https://github.com/jvitkauskas/m-flasher) before you install it. It is at your own risk.
 
@@ -16,12 +16,15 @@ CataRT. Unofficial: not made or endorsed by M-VAVE. MPL-2.0.
 * **Rhythm:** free from 5 to 80 grains a second, a grid with swing, or Euclidean patterns. It follows a MIDI clock
 * **Scales** for your notes, and grains that leap about on them
 * Drive, crush, a wobbly echo, and space
-* Four notes, a latch, 16 scenes and 16 of your own
+* Four notes, PLAY to leave it running, a latch, 16 scenes and 16 of your own
 * Phthalo green, and seven more colour themes on [Base16](https://github.com/tinted-theming/home) lines; large print; a screen reader's text
 
 ## Try it
 
-In [`site/`](site/): download a page, open it in your browser.
+**[Play it in your browser](https://bestchickcorea.github.io/pleroma/emu/)**, or start at [the web page](https://bestchickcorea.github.io/pleroma/). The controls sit where they do on its siblings,
+[FM 101](https://bestchickcorea.github.io/fm-101/) and [Subtract 101](https://github.com/BestChickCorea/subtract-101): SELECT is the sound, PLAY runs it, SAVE, SELECT and SAVE keep it.
+
+The same pages are in [`site/`](site/): download a page, open it in your browser.
 
 | File | What |
 | --- | --- |

@@ -40,7 +40,7 @@ expect big 0
 turn ALGO 2
 wait 40
 expect p_4 2
-turn SELECT 1
+turn PRESET 1
 wait 40
 expect p_5 1
 # compare: as saved, and your edit back
@@ -131,7 +131,9 @@ wait 40
 expect large 0
 tap HOME
 # the latch: a chord stays, another takes its place, and the latch off ends it
-tap PLAY
+press SEL
+tap ARP
+release SEL
 wait 40
 expect latch 1
 key 4 down 100 0
@@ -146,9 +148,41 @@ wait 60
 key 12 up
 wait 60
 expect notes 1
+press SEL
+tap ARP
+release SEL
+wait 60
+expect notes 0
+# PLAY: the last chord by itself; another key changes it; again, it stops
+tap PLAY
+wait 60
+expect play 1
+expect notes 1
+key 2 down 100 0
+key 6 down 100 0
+wait 60
+key 2 up
+key 6 up
+wait 100
+expect notes 2
 tap PLAY
 wait 60
 expect notes 0
+tap PLAY
+wait 60
+expect notes 2
+tap PLAY
+wait 60
+expect notes 0
+# SEL + PLAY: two taps half a second apart
+press SEL
+tap PLAY
+wait 460
+tap PLAY
+release SEL
+wait 60
+expect p_13 >108
+expect play 0
 # pressure widens the scatter, and lets go of it
 key 7 down 90 100
 wait 700
@@ -164,23 +198,31 @@ key 7 up
 wait 60
 expect notes 1
 press SEL
-tap PLAY
+tap REC
 release SEL
 wait 60
 expect notes 0
-expect latch 0
+expect play 0
 # scenes, and the other bank
-turn PRESET 3
+turn SELECT 3
 wait 40
 expect slot 3
 expect edited 0
 press SEL
-turn PRESET 1
+turn SELECT 1
 wait 40
 release SEL
 expect slot 19
+# SEL + SAVE: a plain scene, nothing written
+press SEL
+tap SAVE
+release SEL
+wait 40
+expect saving 0
+expect p_26 0
+expect edited 1
 # MIDI in plays, its clock leads, all notes off stops it
-turn PRESET -30
+turn SELECT -30
 wait 40
 expect slot 0
 midi 90 3C 64

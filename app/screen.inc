@@ -1,9 +1,10 @@
 /* SPDX-License-Identifier: MPL-2.0 */
 /* The screen. Part of app.c, main loop only.
- *    0  the scene, and the battery       24  the page: 168 px, drawn in two strips       192  the four knobs (48 px)
- * A turned knob's value fills the foot in large type for a second and a half. GLO held, or GLO > LARGE PRINT: every page
+ *    0  the scene, and the battery       24  the page's picture (118)       142  the four knobs (48)
+ *  190  in words, what was turned or what the page is for; then the status line. (FM 101's and Subtract 101's order)
+ * A turned knob's value fills the knobs' place in large type for a second and a half. GLO held, or GLO > LARGE PRINT: every page
  * as four big values. */
-#define BH 168                           /* the page's height */
+#define PIC_H 118                        /* the picture's height */
 
 static void frame(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c)
 {
@@ -77,7 +78,7 @@ static void mark(int32_t x, int32_t y, int32_t r, uint32_t engine, uint16_t c)
 
 /* ------------------------------------------------------------------ pages --- */
 static int32_t map_x(float x) { return 6 + (int32_t)(x * (228.0f / 255.0f)); }
-static int32_t map_y(float y) { return 161 - (int32_t)(y * (145.0f / 255.0f)); }
+static int32_t map_y(float y) { return 113 - (int32_t)(y * (97.0f / 255.0f)); }
 static void glow_tick(void)              /* which grains have begun since the last picture */
 {
     uint32_t i;
@@ -105,7 +106,7 @@ static void v_map(void)
             mark(map_x(c->x), map_y(c->y), pass ? 2 + (int32_t)(g >> 6) : 1 + on, c->engine, pass ? th_eng[c->engine] : blend(C_BLACK, th_eng[c->engine], on ? 20 : 7));
         }
     if (!smooth_)
-        oval(x, y, r * (228.0f / 255.0f), r * (145.0f / 255.0f), C_GRAY);
+        oval(x, y, r * (228.0f / 255.0f), r * (97.0f / 255.0f), C_GRAY);
     if (cur.p[P_MOVE])
         cv_rect(map_x(cur.p[P_X]) - 1, map_y(cur.p[P_Y]) - 1, 3, 3, C_GRAY);
     cv_rect(x - 7, y, 15, 1, C_WHITE), cv_rect(x, y - 7, 1, 15, C_WHITE);
@@ -113,39 +114,31 @@ static void v_map(void)
     p = t + (int32_t)len_of(t);
     if (cur.p[P_MOVE])
         p = put(p, "  "), pl_param_text(&cur, P_MOVE, p), p += len_of(p);
-    cv_text(6, 1, &FONT_T, t, C_HI);
+    cv_text(6, 0, &FONT_T, t, C_HI);
     t[0] = 0;
-    if (ui.latch)
-        put(t, "LATCH");
-    else if (cur.p[P_RHYTHM])
+    if (cur.p[P_RHYTHM])
         pl_param_text(&cur, P_RHYTHM, t);
-    cv_text(234 - text_w(&FONT_T, t), 1, &FONT_T, t, C_GRAY);
-}
-static void help_text(const char *page)
-{
-    const int32_t id = ui.touched;
-    wrap(6, 138, 228, &FONT_XS, 14, 2, id != NONE && PARAM[id].help[0] ? PARAM[id].help : page, id != NONE ? C_WHITE : C_GRAY);
+    cv_text(234 - text_w(&FONT_T, t), 0, &FONT_T, t, C_GRAY);
 }
 static void v_grain(void)                /* three grains as they will die away, and the loop's eight steps */
 {
     const float len = 1.0f / pl_rate(&cur, eng.bpm), st = (float)cur.p[P_STRETCH] * (1.0f / 127.0f);
     int32_t i, k;
-    cv_rect(8, 78, 224, 1, C_LINE);
+    cv_rect(8, 66, 224, 1, C_LINE);
     for (k = 0; k < 3; k++) {
         const float nat = 0.12f + 0.09f * (float)k, dec = nat * fm_exp2f(st * fm_log2f(fm_maxf(1.0f, len * 5.0f / nat)));
         for (i = 0; i < 74; i++) {
-            const int32_t h = (int32_t)(54.0f * fm_expf(-4.6f * len * (float)i * (1.0f / 74.0f) / dec));
-            cv_rect(9 + k * 75 + i, 78 - h, 1, h, blend(C_BLACK, th_eng[k], 12)), cv_rect(9 + k * 75 + i, 78 - h, 1, 2, th_eng[k]);
+            const int32_t h = (int32_t)(46.0f * fm_expf(-4.6f * len * (float)i * (1.0f / 74.0f) / dec));
+            cv_rect(9 + k * 75 + i, 66 - h, 1, h, blend(C_BLACK, th_eng[k], 12)), cv_rect(9 + k * 75 + i, 66 - h, 1, 2, th_eng[k]);
         }
     }
     for (i = 0; i < 8; i++) {
         const cell_t *c = &eng.loop[i];
         const int32_t x = 20 + i * 28, now = (int32_t)((eng.step + 7u) % 8u) == i && pl_gated(&eng) && cur.p[P_PICK] == PICK_LOOP;
-        oval(x, 108, 11.0f, 11.0f, now ? C_WHITE : C_DIM);
-        cv_rect(x + c->dx * 9 / 127 - 1, 108 - c->dy * 9 / 127 - 1, 3, 3, now ? C_HI : C_GRAY);
+        oval(x, 87, 11.0f, 11.0f, now ? C_WHITE : C_DIM);
+        cv_rect(x + c->dx * 9 / 127 - 1, 87 - c->dy * 9 / 127 - 1, 3, 3, now ? C_HI : C_GRAY);
     }
-    cv_text(8, 122, &FONT_T, cur.p[P_PICK] == PICK_LOOP ? "THE LOOP'S EIGHT STEPS. REC DEALS NEW ONES" : "PICK IS NOT ON LOOP: TURN ALGORITHM", C_GRAY);
-    help_text("How each grain dies away, how the loop changes, how a chord keeps time.");
+    cv_text(8, 104, &FONT_T, cur.p[P_PICK] == PICK_LOOP ? "THE LOOP'S EIGHT STEPS. REC DEALS NEW ONES" : "PICK IS NOT ON LOOP: TURN ALGORITHM", C_GRAY);
 }
 static void v_move(void)
 {
@@ -155,16 +148,15 @@ static void v_move(void)
     uint32_t i;
     trail[at].x = (int16_t)map_x(eng.cx), trail[at].y = (int16_t)map_y(eng.cy);
     at = (uint8_t)((at + 1u) % 24u);
-    frame(6, 16, 229, 120, C_LINE);
+    frame(4, 13, 233, 104, C_LINE);
     if (cur.p[P_MOVE])
-        oval(map_x(cur.p[P_X]), 16 + (map_y(cur.p[P_Y]) - 16) * 119 / 145, s * (228.0f / 255.0f), s * (119.0f / 255.0f), C_DIM);
-    cv_rect(map_x(cur.p[P_X]) - 2, 14 + (map_y(cur.p[P_Y]) - 16) * 119 / 145, 5, 5, C_GRAY);
+        oval(map_x(cur.p[P_X]), map_y(cur.p[P_Y]), s * (228.0f / 255.0f), s * (97.0f / 255.0f), C_DIM);
+    cv_rect(map_x(cur.p[P_X]) - 2, map_y(cur.p[P_Y]) - 2, 5, 5, C_GRAY);
     for (i = 0; i < 24u; i++) {
         const uint32_t k = (at + i) % 24u;
         if (trail[k].x)
-            cv_rect(trail[k].x - 1, 15 + (trail[k].y - 16) * 119 / 145, 3, 3, blend(C_BLACK, C_HI, (int32_t)(i * 32u / 23u)));
+            cv_rect(trail[k].x - 1, trail[k].y - 1, 3, 3, blend(C_BLACK, C_HI, (int32_t)(i * 32u / 23u)));
     }
-    help_text("SELECT chooses this from any page. The dot is where you put the cursor.");
 }
 static void v_rhythm(void)
 {
@@ -180,7 +172,7 @@ static void v_rhythm(void)
     } else {
         const int32_t w = 224 / (int32_t)(n > 8u ? 8u : n);
         for (i = 0; i < n; i++) {
-            const int32_t x = 8 + (int32_t)(i % 8u) * w, y = 28 + (int32_t)(i / 8u) * 52;
+            const int32_t x = 8 + (int32_t)(i % 8u) * w, y = 18 + (int32_t)(i / 8u) * 49;
             const int hit = mode == RHY_GRID || pl_euclid(i, n, cur.p[P_HITS], cur.p[P_ROTATE]), first = mode == RHY_GRID ? i % 4u == 0u : i == 0u, now = playing && eng.beat == i;
             const int32_t h = first || !cur.p[P_ACCENT] ? 42 : 42 - (int32_t)cur.p[P_ACCENT] * 24 / 100;
             cv_rect(x, y, w - 3, 42, C_LINE);
@@ -194,7 +186,6 @@ static void v_rhythm(void)
         put(put_n(put(t, "MIDI CLOCK "), (int32_t)(eng.bpm + 0.5f)), " BPM");
         cv_text(234 - text_w(&FONT_T, t), 1, &FONT_T, t, C_HI);
     }
-    help_text(ui.page == PG_RHYTHM ? "When grains come. ARP again for the pattern." : "EUCLID's pattern. ARP again for the tempo.");
 }
 static void v_pitch(void)                /* an octave of keys, the scale's lit */
 {
@@ -217,19 +208,17 @@ static void v_pitch(void)                /* an octave of keys, the scale's lit *
     }
     p = put(t, "GRAINS LEAP  ");
     pl_param_text(&cur, P_SPREAD, p);
-    cv_text(8, 104, &FONT_S, t, cur.p[P_SPREAD] ? C_WHITE : C_GRAY);
-    help_text("Keeps notes in a key, and lets grains leap about in it. With LOOP that makes a tune.");
+    cv_text(8, 102, &FONT_S, t, cur.p[P_SPREAD] ? C_WHITE : C_GRAY);
 }
 static void v_fx(void)
 {
-    int32_t i, was = 74;
-    cv_rect(8, 74, 224, 1, C_LINE);
+    int32_t i, was = 65;
+    cv_rect(8, 65, 224, 1, C_LINE);
     for (i = 0; i < 112; i++) {
-        const int32_t y = 74 - (int32_t)(fm_clampf((eng.l[i] + eng.r[i]) * 0.9f, -1.0f, 1.0f) * 52.0f);
+        const int32_t y = 65 - (int32_t)(fm_clampf((eng.l[i] + eng.r[i]) * 0.9f, -1.0f, 1.0f) * 48.0f);
         cv_line(8 + (i ? i - 1 : 0) * 2, i ? was : y, 8 + i * 2, y, C_HI);
         was = y;
     }
-    help_text("Each is off at 0. They come in this order.");
 }
 static const char *const ENG_NAME[PL_ENGINES] = {"FM", "WAVETABLE", "PLUCK", "NOISE", "VOICE"};
 static const char *const ENG_SAYS[PL_ENGINES] = {"METAL, BELLS, BASS", "THE SHAPES YOU LIGHT", "STRINGS, WOOD, SNARES", "BREATH, HISS, CRUNCH", "VOWELS"};
@@ -237,25 +226,24 @@ static void v_engines(void)
 {
     uint32_t i;
     for (i = 0; i < PL_ENGINES; i++) {
-        const int32_t y = 14 + (int32_t)i * 25;
+        const int32_t y = 13 + (int32_t)i * 21;
         const int on = (int)(cur.p[P_ENGINES] >> i & 1u);
-        cv_rect(6, y, 228, 23, i == ui.engine ? C_LINE : C_BLACK);
+        cv_rect(6, y, 228, 20, i == ui.engine ? C_LINE : C_BLACK);
         if (i == ui.engine)
-            frame(6, y, 228, 23, C_WHITE);
-        mark(20, y + 11, 4, i, on ? th_eng[i] : C_DIM);
-        cv_text(34, y + 4, &FONT_B, ENG_NAME[i], on ? C_WHITE : C_GRAY);
-        cv_text(119, y + 7, &FONT_T, ENG_SAYS[i], C_GRAY);
-        cv_text(228 - text_w(&FONT_T, on ? "ON" : "OFF"), y + 7, &FONT_T, on ? "ON" : "OFF", on ? C_HI : C_GRAY);
+            frame(6, y, 228, 20, C_WHITE);
+        mark(20, y + 10, 4, i, on ? th_eng[i] : C_DIM);
+        cv_text(34, y + 2, &FONT_B, ENG_NAME[i], on ? C_WHITE : C_GRAY);
+        cv_text(119, y + 5, &FONT_T, ENG_SAYS[i], C_GRAY);
+        cv_text(228 - text_w(&FONT_T, on ? "ON" : "OFF"), y + 5, &FONT_T, on ? "ON" : "OFF", on ? C_HI : C_GRAY);
     }
-    wrap(6, 139, 228, &FONT_XS, 14, 2, "KNOB 1 which, KNOB 2 on or off. EDIT again: the wavetables.", C_GRAY);
 }
 static int wave_lit(uint32_t w) { return cur.waves[w >> 3] >> (w & 7u) & 1u; }
-static void v_waves(void)                /* families in rows of eight, five rows in sight */
+static void v_waves(void)                /* families in rows of eight, three rows in sight */
 {
-    const int32_t fam = ui.wave >> 3, from = clamp(fam - 2, 0, 11);
+    const int32_t fam = ui.wave >> 3, from = clamp(fam - 1, 0, 13);
     int32_t r, c, i;
-    for (r = 0; r < 5; r++) {
-        const int32_t f = from + r, y = r * 34;
+    for (r = 0; r < 3; r++) {
+        const int32_t f = from + r, y = 13 + r * 35;
         cv_text(6, y, &FONT_T, pl_wave_family((uint32_t)f), f == fam ? C_WHITE : C_GRAY);
         for (c = 0; c < 8; c++) {
             const uint32_t w = (uint32_t)(f * 8 + c);
@@ -291,21 +279,15 @@ static void glo_text(uint32_t g, char *t)
 static void v_glo(void)
 {
     uint32_t i;
-    char t[48], *p;
+    char t[48];
     for (i = 0; i < G_N; i++) {
-        const int32_t y = 4 + (int32_t)i * 20;
+        const int32_t y = 1 + (int32_t)i * 19;
         if (i == ui.glo)
-            cv_rect(4, y - 2, 232, 19, C_LINE);
+            cv_rect(4, y - 1, 232, 19, C_LINE);
         glo_text(i, t);
         cv_text(10, y, &FONT_S, G_NAME[i], i == ui.glo ? C_WHITE : C_GRAY);
         cv_text(230 - text_w(&FONT_S, t), y, &FONT_S, t, i == ui.glo ? C_HI : C_GRAY);
     }
-    wrap(8, 124, 224, &FONT_XS, 14, 2, G_HELP[ui.glo], C_WHITE);
-    p = put_n(put(t, APP_VERSION "   CPU "), (int32_t)plat_cpu_pct());
-    p = put(p, two_cores && plat_cpu2_on() ? "%  2 CORES" : "%  1 CORE");
-    if (eng.cap < PL_NOTES)
-        put(put_n(put(p, "  "), eng.cap), " NOTES");
-    cv_text(8, 154, &FONT_T, t, C_GRAY);
 }
 static void v_save(void)
 {
@@ -321,15 +303,21 @@ static void v_save(void)
         cv_rect(x, 56, 16, 26, i == ui.name_pos ? C_DIM : C_LINE);
         cv_text(x + 3, 61, &FONT_B, c, C_WHITE);
     }
-    wrap(8, 92, 224, &FONT_XS, 14, 6, "PRESETS: which place. KNOB 1: which letter. KNOB 2: change it. SAVE again keeps it, HOME leaves. "
-         "It plays from memory at once. The lasting copy is written when the sound stops.", C_GRAY);
 }
-static const char *const PAGE[NPAGES] = {"", "GRAIN", "MOVEMENT", "RHYTHM", "PATTERN", "NOTES", "EFFECTS", "ENGINES", "", ""};
+static const char *const PAGE[NPAGES] = {"", "GRAIN", "MOVEMENT", "RHYTHM", "PATTERN", "NOTES", "EFFECTS", "ENGINES", "WAVETABLES", ""};
+static const char *const WORDS[NPAGES] = {"", "How each grain dies away, how the loop changes, how a chord keeps time.",
+    "PRESETS chooses this from any page. The square is where you put the cursor.", "When grains come. ARP again for the pattern.",
+    "EUCLID's pattern. ARP again for the tempo.", "Keeps notes in a key, and lets grains leap about in it. With LOOP that makes a tune.",
+    "Each is off at 0. They come in this order.", "KNOB 1 which, KNOB 2 on or off. EDIT again: the wavetables.",
+    "The WAVETABLE grains use the lit ones. All 128 are on board.", ""};
+static const char *const PICK_SAYS[PICKS] = {"LOOP: eight grains, over and over. Now and then one changes. REC deals new ones.",
+    "CHAIN: each grain is chosen to sound like the one before it.", "SCATTER: any in the circle, the middle more often.",
+    "SMOOTH: no grains. One steady voice a note glides over the map."};
 static void page_body(void)
 {
     if (ui.saving) { v_save(); return; }
     if (PAGE[ui.page][0])
-        cv_text(6, 1, &FONT_T, PAGE[ui.page], C_HI);
+        cv_text(6, 0, &FONT_T, PAGE[ui.page], C_HI);
     switch (ui.page) {
     case PG_MAP: v_map(); break;
     case PG_GRAIN: v_grain(); break;
@@ -397,7 +385,7 @@ static void draw_foot(uint32_t now)
             const int32_t w = ((int32_t)cur.p[id] - PARAM[id].min) * 224 / (PARAM[id].max - PARAM[id].min);
             cv_rect(8, 45, 224, 2, C_DIM), cv_rect(8, 45, w, 2, C_HI);
         }
-        cv_blit(0, 192);
+        cv_blit(0, 142);
         return;
     }
     for (i = 0; i < 4u && !ui.saving; i++) {
@@ -411,7 +399,45 @@ static void draw_foot(uint32_t now)
             cv_rect(x + 3, 40, 51, 2, C_DIM), cv_rect(x + 3, 40, w, 2, C_HI);
         }
     }
-    cv_blit(0, 192);
+    cv_blit(0, 142);
+}
+static uint32_t machine(char *t)         /* the load, the cores, and fewer notes when it sheds */
+{
+    char *p = put_n(put(t, "CPU "), (int32_t)plat_cpu_pct());
+    p = put(p, two_cores && plat_cpu2_on() ? "%  2 CORES" : "%  1 CORE");
+    if (eng.cap < PL_NOTES)
+        put(put_n(put(p, "  "), eng.cap), " NOTES");
+    return len_of(t);
+}
+static void draw_words(void)             /* what was turned last, or what the page is for; and the status line */
+{
+    const int32_t id = ui.touched;
+    char t[64], *p;
+    cv_begin(240, 50, C_BLACK);
+    wrap(6, 3, 228, &FONT_XS, 14, 2, id == P_PICK || (id == NONE && ui.page == PG_MAP) ? PICK_SAYS[cur.p[P_PICK] % PICKS] : id != NONE && PARAM[id].help[0] ? PARAM[id].help : WORDS[ui.page],
+         id != NONE ? C_WHITE : C_GRAY);
+    p = put_n(put(t, set.octave > 0 ? "OCT +" : "OCT "), set.octave);
+    p = put_n(put(p, "  NOTES "), (int32_t)pl_gated(&eng));
+    machine(put(p, "  "));
+    cv_text(6, 37, &FONT_T, t, C_GRAY);
+    if (ui.play || ui.latch)
+        cv_text(234 - text_w(&FONT_T, ui.play ? "PLAYING" : "LATCH"), 37, &FONT_T, ui.play ? "PLAYING" : "LATCH", C_HI);
+    cv_blit(0, 190);
+}
+static void draw_below(void)             /* the settings and the save page have no knobs to show: words in their place */
+{
+    char t[64];
+    cv_begin(240, 98, C_BLACK);
+    if (ui.saving) {
+        wrap(8, 4, 224, &FONT_XS, 14, 6, "SELECT: which place. KNOB 1: which letter. KNOB 2: change it. SAVE again keeps it, HOME leaves. "
+             "It plays from memory at once. The lasting copy is written when the sound stops.", C_GRAY);
+    } else {
+        wrap(8, 6, 224, &FONT_XS, 14, 3, G_HELP[ui.glo], C_WHITE);
+        cv_text(8, 60, &FONT_T, "SELECT: WHICH   KNOB 1: CHANGE IT", C_GRAY);
+        machine(put(t, "PLEROMA " APP_VERSION "   "));
+        cv_text(8, 85, &FONT_T, t, C_GRAY);
+    }
+    cv_blit(0, 142);
 }
 static void draw_zoom(void)              /* the page as four rows, as large as each will go */
 {
@@ -435,7 +461,6 @@ static void draw_zoom(void)              /* the page as four rows, as large as e
 static void draw(uint32_t now)
 {
     char t[24];
-    uint32_t i;
     const int large = (ui.zoom || set.large) && !ui.saving && ui.page != PG_WAVES && ui.page != PG_GLO;
     glow_tick();
     cv_begin(240, 24, C_BLACK);
@@ -469,12 +494,13 @@ static void draw(uint32_t now)
         draw_zoom();
         return;
     }
-    for (i = 0; i < 2u; i++) {           /* the page is taller than fits the canvas's share: two strips of it */
-        cv_begin(240, BH / 2, C_BLACK);
-        cv_oy = -(int32_t)(BH / 2 * i);
-        page_body();
-        cv_oy = 0;
-        cv_blit(0, 24u + BH / 2 * i);
+    cv_begin(240, PIC_H, C_BLACK);
+    page_body();
+    cv_blit(0, 24);
+    if (ui.saving || ui.page == PG_GLO) {
+        draw_below();
+        return;
     }
     draw_foot(now);
+    draw_words();
 }

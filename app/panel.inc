@@ -144,7 +144,7 @@ static void turn(uint32_t enc, int32_t e)
     if (ui.glo_down)
         ui.glo_used = 1;
     if (ui.saving) {
-        if (enc == EN_PRESET || enc == EN_SELECT) {
+        if (enc == EN_SELECT) {
             ui.slot_to = (uint8_t)clamp((int32_t)ui.slot_to + e, 0, (int32_t)NUSER - 1);
         } else if (enc == EN_K1) {
             ui.name_pos = (uint8_t)clamp((int32_t)ui.name_pos + e, 0, (int32_t)PL_NAME - 2);
@@ -160,19 +160,19 @@ static void turn(uint32_t enc, int32_t e)
         }
         return;
     }
-    if (enc == EN_PRESET) {              /* the scenes: SEL held, the other sixteen */
-        const int32_t s = ui.sel_down ? (set.slot + (int32_t)PL_NSCENES) % (int32_t)NSLOTS : clamp((int32_t)set.slot + e, 0, (int32_t)NSLOTS - 1);
-        if (s != set.slot)
-            slot_go((uint32_t)s);
-        if (ann_on())
-            ann_later(cur.name, 0, 250u, now);
-        return;
-    }
     if (ui.page == PG_GLO) {
         if (enc == EN_SELECT)
             ui.glo = (uint8_t)clamp((int32_t)ui.glo + e, 0, G_N - 1);
         else if (enc == EN_K1)
             glo_turn(e);
+        return;
+    }
+    if (enc == EN_SELECT) {              /* the scenes: SEL held, the other sixteen */
+        const int32_t s = ui.sel_down ? (set.slot + (int32_t)PL_NSCENES) % (int32_t)NSLOTS : clamp((int32_t)set.slot + e, 0, (int32_t)NSLOTS - 1);
+        if (s != set.slot)
+            slot_go((uint32_t)s);
+        if (ann_on())
+            ann_later(cur.name, 0, 250u, now);
         return;
     }
     if (ui.page == PG_WAVES && enc >= EN_K1) {
@@ -195,7 +195,9 @@ static void turn(uint32_t enc, int32_t e)
         }
         return;
     }
-    id = enc == EN_ALGO ? (int32_t)P_PICK : enc == EN_SELECT ? (int32_t)P_MOVE : knob_param(enc - EN_K1);
+    id = enc == EN_ALGO ? (int32_t)P_PICK : enc == EN_PRESET ? (int32_t)P_MOVE : knob_param(enc - EN_K1);
+    if (ui.sel_down && enc == EN_K4 && (ui.page == PG_RHYTHM || ui.page == PG_PATTERN))
+        id = P_TEMPO;                    /* (as on FM 101's rhythm pages) */
     if (id == NONE)
         return;
     compare_off();
@@ -220,6 +222,33 @@ static void go(uint8_t page)
     if (ann_on())
         ann_say(SAY[page], 0, ANN_NOW);
 }
+static void play(void)                   /* it plays by itself, on and off: the chord held, or the last one played */
+{
+    uint32_t i;
+    ui.play = !ui.play;
+    if (!ui.play)
+        ui.latch = 0;                    /* STOP lets go of everything no key holds */
+    eng.latch = ui.play;
+    if (ui.play && !pl_gated(&eng)) {
+        for (i = 0; i < ui.nchord; i++)
+            pl_post_note(&eng, (uint32_t)ui.chord[i], 100u);
+        for (i = 0; i < ui.nchord; i++)
+            pl_post_note(&eng, (uint32_t)ui.chord[i], 0u);
+    }
+    app_say(ui.play ? "PLAYING" : "STOPPED", ui.play ? "KEYS CHANGE THE CHORD" : "");
+}
+static void tap(void)                    /* SEL + PLAY: tap the tempo, two taps or more */
+{
+    const uint32_t now = plat_ms(), dt = now - ui.tap_at;
+    char t[24];
+    ui.tap_at = now;
+    if (dt >= 250u && dt <= 1500u) {
+        compare_off();
+        set_param(P_TEMPO, (int32_t)(60000u / dt));
+    }
+    put(put_n(put(t, "TEMPO "), cur.p[P_TEMPO]), " BPM");
+    app_say(t, cur.p[P_RHYTHM] ? "TAP IN TIME" : "HEARD IN GRID AND EUCLID");
+}
 static void press(uint32_t b, uint32_t held)
 {
     const int sh = ui.sel_down;
@@ -230,7 +259,17 @@ static void press(uint32_t b, uint32_t held)
     case B_HOME: go(PG_MAP); break;
     case B_ENV: go(PG_GRAIN); break;
     case B_LFO: go(PG_MOVE); break;
-    case B_ARP: go(ui.page == PG_RHYTHM ? PG_PATTERN : PG_RHYTHM); break;
+    case B_ARP:
+        if (!sh) {
+            go(ui.page == PG_RHYTHM ? PG_PATTERN : PG_RHYTHM);
+            break;
+        }
+        ui.latch = !ui.latch;
+        if (!ui.latch)
+            ui.play = 0;
+        eng.latch = ui.latch;
+        app_say(ui.latch ? "LATCH ON" : "LATCH OFF", ui.latch ? "NOTES STAY WHEN YOU LET GO" : "");
+        break;
     case B_SEQ: go(PG_PITCH); break;
     case B_EDIT: go(ui.page == PG_ENGINES ? PG_WAVES : PG_ENGINES); break;
     case B_FX:
@@ -250,22 +289,34 @@ static void press(uint32_t b, uint32_t held)
         break;
     case B_GLO: ui.glo_down = 1; ui.glo_used = 0; ui.glo_at = plat_ms(); break;      /* (its page opens on release: release()) */
     case B_PLAY:
-        if (sh) {
-            ui.latch = eng.latch = 0;
-            eng.panic = 1;
-            app_say("SILENCE", "EVERYTHING STOPPED");
-        } else {
-            ui.latch = eng.latch = !ui.latch;
-            app_say(ui.latch ? "LATCH ON" : "LATCH OFF", ui.latch ? "NOTES STAY WHEN YOU LET GO" : "");
-        }
+        if (sh) tap();
+        else play();
         break;
     case B_REC:
+        if (sh) {
+            ui.latch = ui.play = eng.latch = 0;
+            eng.panic = 1;
+            app_say("SILENCE", "EVERYTHING STOPPED");
+            break;
+        }
         eng.deal_loop = 1;
         app_say("NEW LOOP", cur.p[P_PICK] == PICK_LOOP ? "EIGHT NEW STEPS" : "HEARD WHEN PICK IS LOOP");
         break;
     case B_SAVE:
-        if (ui.saving) save_store();
-        else save_open();
+        if (sh) {                        /* a plain scene to build on. Nothing is written */
+            uint32_t i;
+            compare_off();
+            for (i = 0; i < P_N; i++)
+                cur.p[i] = PARAM[i].def;
+            cur.p[P_ECHO] = cur.p[P_SPACE] = 0;
+            memset(cur.waves, 0xFF, sizeof cur.waves);
+            post(&cur);
+            app_say("INIT", "A PLAIN SCENE. BUILD FROM HERE");
+        } else if (ui.saving) {
+            save_store();
+        } else {
+            save_open();
+        }
         break;
     case B_OCTDN:
     case B_OCTUP: {
@@ -313,6 +364,11 @@ static void keys_in(void)
             const int32_t note = clamp(53 + (int32_t)k + 12 * set.octave, 0, 127);
             save_touch();
             ui.held[k] = (int8_t)note;
+            if (!(ui.keys & keys) || !ui.keys)
+                ui.nchord = 0;           /* a new chord: PLAY's from now on */
+            if (ui.nchord < PL_NOTES)
+                ui.chord[ui.nchord++] = (int8_t)note;
+            ui.keys |= bit;
             pl_post_note(&eng, (uint32_t)note, 100u);
             plat_midi_send(0x09u | (0x90u | ch) << 8 | (uint32_t)note << 16 | 100u << 24, TO_USB);
         } else if (!(keys & bit) && (ui.keys & bit)) {
@@ -356,8 +412,10 @@ static void lights(uint32_t now)
     static const uint8_t B[NPAGES] = {B_HOME, B_ENV, B_LFO, B_ARP, B_ARP, B_SEQ, B_FX, B_EDIT, B_EDIT, B_GLO};
     uint32_t lit = ui.btn | 1u << B[ui.page], keys = ui.keys, i;
     (void)now;
-    if (ui.latch)
+    if (ui.play)
         lit |= LED_PLAY_GREEN;
+    if (ui.latch)
+        lit |= 1u << B_ARP;
     if (ui.saving || edited() || sv.want >> OBJ_SCENES & 1u)
         lit |= 1u << B_SAVE;             /* not saved, or kept and waiting to be written */
     for (i = 0; i < PL_NOTES; i++) {     /* what sounds with no key held: latched, or by MIDI */

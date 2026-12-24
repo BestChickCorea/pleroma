@@ -44,7 +44,7 @@ footer { margin-top: 48px; color: var(--dim); font-size: 14px; border-top: 1px s
 <div class="note"><b>Development build, not yet tried on a real FM-1.</b> Play it in the <a href="Pleroma Emulator.html">browser emulator</a> first. Before you install it, make a full copy of your FM-1 with <a href="https://github.com/jvitkauskas/m-flasher">M-Flasher</a>. It is unofficial: not made or endorsed by M-VAVE.</div>
 
 <h2 id="start">Quick start</h2>
-<ol><li>Hold a few keys. F01, FIRST LIGHT, begins to play.</li><li>Turn <b>PRESETS</b> to hear the other scenes. Each is a complete set-up.</li><li>Turn <b>KNOB 1</b> and <b>KNOB 2</b> to move the cursor over the map.</li><li>Press <b>PLAY/STOP</b> and let go of the keys: they stay. Now you have both hands for the knobs.</li><li>Turn <b>ALGORITHM</b>: the same place on the map, four ways to play it.</li></ol>
+<ol><li>Hold a few keys. F01, FIRST LIGHT, begins to play.</li><li>Turn <b>SELECT</b> to hear the other scenes. Each is a complete set-up.</li><li>Turn <b>KNOB 1</b> and <b>KNOB 2</b> to move the cursor over the map.</li><li>Press <b>PLAY/STOP</b>, and it plays your last chord by itself. Now you have both hands for the knobs. New keys change the chord.</li><li>Turn <b>ALGORITHM</b>: the same place on the map, four ways to play it.</li></ol>
 
 <h2 id="map">The map</h2>
 <figure><img src="img/screen-map.png" alt="The map: 256 small marks, a crosshair and a circle around it" width="240" height="240"><figcaption>Every mark is a tiny sound, made as it plays. Left is <b>dark</b>, right is <b>bright</b>. Down is <b>calm</b>, up is <b>noisy and snappy</b>. A clock keeps picking one near the crosshair and plays a short grain of it at the pitch of each key you hold. The ones you are hearing grow and glow.</figcaption></figure>
@@ -53,7 +53,7 @@ footer { margin-top: 48px; color: var(--dim); font-size: 14px; border-top: 1px s
 <tr><td><b>KNOB 2</b></td><td>Down and up: calm to noisy</td></tr>
 <tr><td><b>KNOB 3</b></td><td>Grains a second, 5 to 80. With a rhythm on, the length of a step instead</td></tr>
 <tr><td><b>KNOB 4</b></td><td>The circle: how far from the crosshair a grain may come. At 0 only the nearest plays</td></tr></table></div>
-<p><b>SELECT</b> sets the crosshair moving: <b>ORBIT</b> circles the place you chose, <b>WANDER</b> drifts about it. <b>LFO</b> has the speed and the size.</p>
+<p><b>PRESETS</b> sets the crosshair moving, from any page: <b>ORBIT</b> circles the place you chose, <b>WANDER</b> drifts about it. <b>LFO</b> has the speed and the size.</p>
 <figure><img src="img/screen-move.png" alt="The movement page: a circle with a dot travelling round it" width="240" height="240"><figcaption>The dot in the middle is where you put the cursor. The bright trail is where it is now.</figcaption></figure>
 
 <h2 id="pick">Picking grains</h2>
@@ -83,18 +83,18 @@ footer { margin-top: 48px; color: var(--dim); font-size: 14px; border-top: 1px s
 <p>Press <b>FX</b>. In order: <b>DRIVE</b> warms, then dirties. <b>CRUSH</b> is an old sampler. <b>ECHO</b> is two tapes that wobble. <b>SPACE</b> is the room. Each is off at 0.</p>
 
 <h2 id="play">Playing</h2>
-<ul><li>Up to four notes at once. A fifth takes the oldest one's place.</li><li><b>PLAY/STOP</b> is the latch. While it is on, the first key you press after letting go starts a new chord.</li><li><b>Lean on a key</b> to widen the circle. The lowest 20 keys feel it, F3 to C5; KNOB 4 does the same job.</li><li><b>OCT−</b> and <b>OCT+</b> move the keyboard; both together go back to 0.</li><li><b>SEL + PLAY</b> silences everything.</li></ul>
+<ul><li>Up to four notes at once. A fifth takes the oldest one's place.</li><li><b>PLAY/STOP</b> plays the chord you hold, or the last one you played, by itself. Press other keys to change the chord, and PLAY/STOP again to stop.</li><li><b>SEL + ARP</b> is the latch: notes stay when you let go.</li><li><b>SEL + PLAY</b>, tapped in time, sets the tempo of GRID and EUCLID. Or hold SEL and turn KNOB 4 on the ARP pages.</li><li><b>Lean on a key</b> to widen the circle. The lowest 20 keys feel it, F3 to C5; KNOB 4 does the same job.</li><li><b>OCT−</b> and <b>OCT+</b> move the keyboard; both together go back to 0.</li><li><b>SEL + REC</b> silences everything.</li></ul>
 
 <h2 id="scenes">Scenes and saving</h2>
-<p>F01 to F16 are built in, U01 to U16 are yours. <b>SEL</b> held while you turn PRESETS jumps between the two. <b>SEL + FX</b> compares your edit with the scene as saved.</p>
-<figure><img src="img/screen-save.png" alt="The save page: a place, and a name spelled out in boxes" width="240" height="240"><figcaption>Press <b>SAVE</b>, choose a place with PRESETS, name it with KNOB 1 and KNOB 2, and press <b>SAVE</b> again. It plays from memory at once. The lasting copy is written when the sound stops, because writing makes the FM-1 pause. <b>Wait for SAVED before you switch off.</b></figcaption></figure>
+<p>F01 to F16 are built in, U01 to U16 are yours. <b>SEL</b> held while you turn SELECT jumps between the two. <b>SEL + FX</b> compares your edit with the scene as saved. <b>SEL + SAVE</b> starts again from a plain scene, and writes nothing.</p>
+<figure><img src="img/screen-save.png" alt="The save page: a place, and a name spelled out in boxes" width="240" height="240"><figcaption>Press <b>SAVE</b>, choose a place with SELECT, name it with KNOB 1 and KNOB 2, and press <b>SAVE</b> again. It plays from memory at once. The lasting copy is written when the sound stops, because writing makes the FM-1 pause. <b>Wait for SAVED before you switch off.</b></figcaption></figure>
 <p>The scenes: First Light, Mosaic Groove, Glass Rain, Choir Swarm, Broken Radio, Bowed Metal, 13 Moons, Kalimba Clock, Deep Current, Paper Birds, Telegraph, Slow Breath, Smooth Orbit, Buzz Garden, Tin Parade, Fullness.</p>
 
 <h2 id="panel">The panel</h2>
 <div class="t"><table><tr><th>Control</th><th>What it does</th></tr>
-<tr><td><b>PRESETS</b></td><td>The scene. SEL held: jump between F and U</td></tr><tr><td><b>ALGORITHM</b></td><td>How grains are picked</td></tr><tr><td><b>SELECT</b></td><td>How the cursor moves</td></tr>
-<tr><td><b>HOME</b></td><td>The map</td></tr><tr><td><b>ENV</b></td><td>The grains</td></tr><tr><td><b>LFO</b></td><td>Movement</td></tr><tr><td><b>ARP</b></td><td>Rhythm. Again: the pattern</td></tr><tr><td><b>SEQ</b></td><td>Key, scale, spread, transpose</td></tr><tr><td><b>FX</b></td><td>Effects. With SEL: compare</td></tr><tr><td><b>EDIT</b></td><td>Engines. Again: the wavetables</td></tr>
-<tr><td><b>GLO</b></td><td>Settings. Held: large print</td></tr><tr><td><b>PLAY/STOP</b></td><td>The latch. With SEL: silence</td></tr><tr><td><b>REC</b></td><td>A new loop</td></tr><tr><td><b>SAVE</b></td><td>Keep the scene. Lit while there is something to keep</td></tr></table></div>
+<tr><td><b>SELECT</b></td><td>The scene. SEL held: jump between F and U</td></tr><tr><td><b>ALGORITHM</b></td><td>How grains are picked</td></tr><tr><td><b>PRESETS</b></td><td>How the cursor moves</td></tr>
+<tr><td><b>HOME</b></td><td>The map</td></tr><tr><td><b>ENV</b></td><td>The grains</td></tr><tr><td><b>LFO</b></td><td>Movement</td></tr><tr><td><b>ARP</b></td><td>Rhythm. Again: the pattern. With SEL: the latch</td></tr><tr><td><b>SEQ</b></td><td>Key, scale, spread, transpose</td></tr><tr><td><b>FX</b></td><td>Effects. With SEL: compare</td></tr><tr><td><b>EDIT</b></td><td>Engines. Again: the wavetables</td></tr>
+<tr><td><b>GLO</b></td><td>Settings. Held: large print</td></tr><tr><td><b>PLAY/STOP</b></td><td>It plays by itself, on and off. With SEL: tap the tempo</td></tr><tr><td><b>REC</b></td><td>A new loop. With SEL: silence</td></tr><tr><td><b>SAVE</b></td><td>Keep the scene. Lit while there is something to keep. With SEL: a plain scene</td></tr></table></div>
 
 <h2 id="see">Easier to see</h2>
 <figure><img src="img/screen-zoom.png" alt="Large print: four parameters with big values" width="240" height="240"><figcaption>Hold <b>GLO</b> and the page becomes four big values; the knobs still work. <b>GLO</b>, LARGE PRINT keeps it that way. Any knob you turn shows its value large for a moment.</figcaption></figure>
@@ -111,7 +111,7 @@ footer { margin-top: 48px; color: var(--dim); font-size: 14px; border-top: 1px s
 <div class="t"><table><tr><th>You see</th><th>Do this</th></tr>
 <tr><td>Noise or wrong colors on the screen</td><td>GLO, SCREEN SPEED, SAFE</td></tr>
 <tr><td>Notes drop out when it is busy</td><td>It is shedding notes to keep time; four come back after a rest. Fewer keys, or SPACE and ECHO lower</td></tr>
-<tr><td>It says KEPT and never SAVED</td><td>Something still sounds. SEL + PLAY, then wait a moment</td></tr>
+<tr><td>It says KEPT and never SAVED</td><td>Something still sounds. SEL + REC, then wait a moment</td></tr>
 <tr><td>It starts, but no installer finds it</td><td>Switch it on with REC held: that opens its update mode</td></tr>
 <tr><td>It does not start</td><td>Let it fail twice. The third time it starts in a safe mode an installer can reach</td></tr>
 <tr><td>Nothing at all on USB</td><td><a href="https://github.com/jvitkauskas/m-unbricker">M-Unbricker</a>, with a second FM-1</td></tr></table></div>

@@ -1,7 +1,13 @@
 <!-- What was tried on a real FM-1 and with which build, and what was not. Update it before each release. -->
-# Pleroma 0.1.0-dev
+# Pleroma 0.1.0-beta
 
-The first build.
+The first build. **It has not yet run on a real FM-1.** [Play it in your browser](https://bestchickcorea.github.io/pleroma/emu/): that is the firmware itself, with sound.
+To try it on an FM-1 is at your own risk. Make a full copy with [M-Flasher](https://github.com/jvitkauskas/m-flasher) first.
+
+### Its siblings' controls
+
+SELECT is the scene, PLAY/STOP lets it play by itself, SEL + PLAY taps the tempo, SEL + ARP latches, SEL + SAVE starts from a plain
+scene, SEL + FX compares. The screen reads in the same order as on FM 101 and Subtract 101. The map is Pleroma's own.
 
 ### Tested on a computer
 

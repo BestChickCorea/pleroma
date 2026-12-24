@@ -28,10 +28,10 @@ web=1
 python3 base/tools/build.py app --web >build/web.log 2>&1 || { web=0; rm -f app/build/emu/app.wasm; }
 sh tests/run_tests.sh
 cp build/shots/screen-*.png docs/img/
-# X.Y.Z in app/app.h is a release with an identity of its own (FM-1_365XXYYZZ); with -dev after it, a development build
+# X.Y.Z or X.Y.Z-beta in app/app.h is a release with an identity of its own (FM-1_365XXYYZZ); with -dev, a development build
 VERSION=$(sed -n 's/^#define APP_VERSION "\(.*\)"/\1/p' app/app.h)
 case "$VERSION" in
-*-*) python3 base/tools/build.py app >build/fm1.log 2>&1 || { tail -20 build/fm1.log; exit 1; } ;;
+*-dev) python3 base/tools/build.py app >build/fm1.log 2>&1 || { tail -20 build/fm1.log; exit 1; } ;;
 *)  python3 base/tools/build.py app --release "$VERSION" >build/fm1.log 2>&1 || { tail -20 build/fm1.log; exit 1; }
     mv "app/build/pleroma-$VERSION.fwsc" app/build/pleroma.fwsc ;;
 esac

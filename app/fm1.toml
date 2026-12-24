@@ -12,6 +12,7 @@ o2 = ["dsp/pl_engine.c", "dsp/pl_scene.c"]
 include = ["dsp"]
 words = "words.tsv"
 tagline = "a grain synthesizer that stores no samples"
+install = "https://bestchickcorea.github.io/pleroma/install/"
 repo = "https://github.com/BestChickCorea/pleroma"
 licence = "MPL-2.0"
 credits = ""

@@ -1,0 +1,68 @@
+# SPDX-License-Identifier: MPL-2.0
+# The web page, https://bestchickcorea.github.io/pleroma/, from a release's own files, after their signed statement is
+# checked: nothing is built here. By itself after a release, or by hand (Actions > Publish the web page > Run workflow).
+# It goes to the branch gh-pages. Once, in the repository: Settings > Pages > Deploy from a branch > gh-pages, / (root).
+name: Publish the web page
+
+on:
+  workflow_run:
+    workflows: ["Build and attest firmware"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "The release, e.g. v0.1.0-beta (empty: the newest)"
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write        # the branch gh-pages
+      attestations: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Which release
+        env:
+          ASKED: ${{ inputs.tag }}
+          RAN: ${{ github.event.workflow_run.head_branch }}
+        run: |
+          set -euo pipefail
+          tag="${ASKED:-$RAN}"
+          [ -n "$tag" ] || tag=$(gh release list --exclude-drafts --limit 1 --json tagName --jq '.[0].tagName')
+          [[ "$tag" =~ ^v[0-9]{1,2}\.[0-9]{1,2}(\.[0-9]{1,2})?(-beta)?$ ]] || { echo "not a release: $tag"; exit 1; }
+          echo "TAG=$tag" >> "$GITHUB_ENV"
+          echo "V=${tag#v}" >> "$GITHUB_ENV"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+        with:
+          ref: ${{ env.TAG }}
+          persist-credentials: false
+      - name: Its files, checked
+        run: |
+          set -euo pipefail
+          mkdir -p build/rel
+          gh release download "$TAG" -p "pleroma-$V-pages.zip" -D build/rel
+          gh attestation verify "build/rel/pleroma-$V-pages.zip" --repo "$GH_REPO" \
+            --signer-workflow zvenson/fm1-build/.github/workflows/build.yml \
+            --source-ref "refs/tags/$TAG" --source-digest "$(git rev-parse HEAD)"
+          (cd build/rel && unzip -q "pleroma-$V-pages.zip")
+          python3 tools/make_site.py "$V" build/rel build/pages
+      - name: Publish
+        run: |
+          set -euo pipefail
+          cd build/pages
+          git init -q -b gh-pages
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "Pleroma $V, from $(git -C ../.. rev-parse --short HEAD)"
+          git push -q --force "https://x-access-token:$GH_TOKEN@github.com/$GH_REPO.git" gh-pages

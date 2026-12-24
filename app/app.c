@@ -193,12 +193,14 @@ enum { PG_MAP, PG_GRAIN, PG_MOVE, PG_RHYTHM, PG_PATTERN, PG_PITCH, PG_FX, PG_ENG
 #define BIG_MS 1500u                     /* how long a turned knob's value stays large */
 #define HOLD_MS 350u                     /* GLO held this long: large print while it is down */
 static struct {
-    uint8_t page, redraw, sel_down, saving, slot_to, name_pos, compare, glo, latch;
+    uint8_t page, redraw, sel_down, saving, slot_to, name_pos, compare, glo, latch, play;
     uint8_t engine, wave;                /* the cursors of the two picture pages */
     uint8_t glo_down, glo_used, zoom;
     int16_t touched;                     /* the parameter turned last, or NONE */
     uint32_t big_until, glo_at, keys, btn, msg_until, turned_at[NE], hits;
-    int8_t held[NKEYS];
+    int8_t held[NKEYS], chord[PL_NOTES];                 /* chord: the keys pressed last, for PLAY */
+    uint8_t nchord;
+    uint32_t tap_at;                     /* SEL + PLAY: the last tap */
     char name[PL_NAME], msg[2][32];
     scene_t keep;                        /* the edit, while A plays */
     uint8_t glow[PL_CORPUS];
@@ -291,6 +293,9 @@ void app_backup_restored(void)
 
 void app_ui_init(void)
 {
+    static const int8_t FIRST[PL_NOTES] = {48, 55, 60, 63};       /* PLAY before any key: an open C minor */
+    memcpy(ui.chord, FIRST, sizeof FIRST);
+    ui.nchord = PL_NOTES;
     ui.touched = NONE;
     ui.hits = eng.hits;
     theme_set(set.theme);
@@ -355,6 +360,7 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "notes")) *got = (int)pl_gated(&eng);
     else if (!strcmp(what, "hits")) *got = (int)eng.hits;
     else if (!strcmp(what, "latch")) *got = ui.latch;
+    else if (!strcmp(what, "play")) *got = ui.play;
     else if (!strcmp(what, "edited")) *got = edited();
     else if (!strcmp(what, "compare")) *got = ui.compare;
     else if (!strcmp(what, "saving")) *got = ui.saving;
