@@ -4,6 +4,8 @@
     tools/make_guide.py docs/guide.html "site/Pleroma Guide.html" """
 import base64
 import datetime
+import html
+import json
 import os
 import re
 import subprocess
@@ -20,6 +22,22 @@ commit = subprocess.run(["git", "-C", str(root), "rev-parse", "--short", "HEAD"]
 build = f"built {datetime.date.today().strftime('%-d %b %Y')} from {commit}"
 page = src.read_text().replace("{{VERSION}}", version).replace("{{BUILD}}", build)
 page = page.replace('href="Pleroma Emulator.html"', f'href="{emu}"').replace("{{INSTALL}}", install)
+
+
+
+def controls_table():
+    """every control, from web/control/controls.json, which is the firmware's own"""
+    pages = ["HOME", "ENV", "LFO", "ARP", "ARP twice", "SEQ", "FX", "EDIT", "EDIT twice", "GLO"]
+    knob = ["", "KNOB 1", "KNOB 2", "KNOB 3", "KNOB 4", "ALGORITHM", "PRESETS"]
+    rows = []
+    for c in json.loads((root / "web/control/controls.json").read_text())["controls"]:
+        where = f"line {c['knob']}, KNOB 1" if c["scope"] else knob[c["knob"]]
+        words = "Which of the five kinds of sound the map plays." if c["key"] == "engines" else " ".join(c["help"].split("\n"))
+        rows.append(f"<tr><td><b>{html.escape(c['label'])}</b></td><td>{'any page' if c['knob'] > 4 and not c['scope'] else pages[c['page']]}</td><td>{where}</td><td>{html.escape(words)}</td></tr>")
+    return "<table><tr><th>Control</th><th>Page</th><th>Knob</th><th>What it does</th></tr>\n" + "\n".join(rows) + "</table>"
+
+
+page = page.replace("{{CONTROLS}}", controls_table())
 
 
 def png_bytes(f):

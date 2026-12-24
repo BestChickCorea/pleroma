@@ -10,6 +10,7 @@ cpu2_stack = 4096
 lcd_slow_newer = true          # the newer FM-1s' screens at M-VAVE's own 12 MHz; GLO > SCREEN SPEED can choose
 o2 = ["dsp/pl_engine.c", "dsp/pl_scene.c"]
 include = ["dsp"]
+emu = ["midi"]                 # the browser emulator takes the computer's messages (remote.inc), as an FM-1 does
 words = "words.tsv"
 tagline = "a grain synthesizer that stores no samples"
 install = "https://bestchickcorea.github.io/pleroma/install/"

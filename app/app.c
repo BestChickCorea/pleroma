@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0 */
 /* Pleroma: the app. Part of fm1-base's unity build, after the platform (gfx.c and announce.c are in scope).
  *   app.c       the sound on both cores, what is stored, the saver, start-up
- *   themes.inc  the colours: Base16 schemes, phthalo green first
+ *   themes.inc  the colors: Base16 schemes, phthalo green first
  *   screen.inc  the map and the pages
  *   panel.inc   keys, knobs, buttons, lights */
 #include "fastmath.h"
@@ -248,25 +248,26 @@ static void slot_name(uint32_t s, char *t)
 static int edited(void) { return memcmp(&cur, &stored, P_N + sizeof cur.waves) != 0; }
 
 /* what KNOB i + 1 is on this page */
+static const int8_t KNOBS[NPAGES][4] = {
+    [PG_MAP] = {P_X, P_Y, P_RATE, P_SCATTER},         [PG_GRAIN] = {P_STRETCH, P_CHANGE, P_CLOCKS, P_PRESS},
+    [PG_MOVE] = {P_MOVE, P_SPEED, P_SIZE, NONE},      [PG_RHYTHM] = {P_RHYTHM, P_TEMPO, P_DIV, P_SWING},
+    [PG_PATTERN] = {P_STEPS, P_HITS, P_ROTATE, P_ACCENT}, [PG_PITCH] = {P_KEY, P_SCALE, P_SPREAD, P_SHIFT},
+    [PG_FX] = {P_DRIVE, P_CRUSH, P_ECHO, P_SPACE},    [PG_ENGINES] = {NONE, NONE, NONE, P_LEVEL},
+    [PG_WAVES] = {NONE, NONE, NONE, NONE},            [PG_GLO] = {NONE, NONE, NONE, NONE}};
 static int32_t knob_param(uint32_t i)
 {
-    static const int8_t K[NPAGES][4] = {
-        [PG_MAP] = {P_X, P_Y, P_RATE, P_SCATTER},         [PG_GRAIN] = {P_STRETCH, P_CHANGE, P_CLOCKS, P_PRESS},
-        [PG_MOVE] = {P_MOVE, P_SPEED, P_SIZE, NONE},      [PG_RHYTHM] = {P_RHYTHM, P_TEMPO, P_DIV, P_SWING},
-        [PG_PATTERN] = {P_STEPS, P_HITS, P_ROTATE, P_ACCENT}, [PG_PITCH] = {P_KEY, P_SCALE, P_SPREAD, P_SHIFT},
-        [PG_FX] = {P_DRIVE, P_CRUSH, P_ECHO, P_SPACE},    [PG_ENGINES] = {NONE, NONE, NONE, P_LEVEL},
-        [PG_WAVES] = {NONE, NONE, NONE, NONE},            [PG_GLO] = {NONE, NONE, NONE, NONE}};
     if (ui.page == PG_MAP && i == 2u && cur.p[P_RHYTHM] != RHY_FREE)
         return P_DIV;                    /* in time: the step is the rate */
-    return K[ui.page][i];
+    return KNOBS[ui.page][i];
 }
 
 enum { G_THEME, G_LARGE, G_LOWMO, G_CH, G_TUNE, G_SCREEN, G_N };
 static const char *const G_NAME[G_N] = {"THEME", "LARGE PRINT", "LOW MOTION", "MIDI CHANNEL", "MASTER TUNE", "SCREEN SPEED"};
 static const char *const G_HELP[G_N] = {"Phthalo green first; Base16 schemes after it.", "Every page as four big values. Or hold GLO for as long as you need it.",
     "The pictures move four times a second.", "Which channel is heard, and sent.", "Match other instruments.",
-    "SAFE if this screen shows noise or wrong colours."};
+    "SAFE if this screen shows noise or wrong colors."};
 static void glo_text(uint32_t g, char *t);
+static int32_t glo_get(uint32_t g);
 static int theme_fails(void);
 
 #include "themes.inc"
@@ -323,6 +324,8 @@ void app_frame(void)
         draw(now);
     }
 }
+
+#include "remote.inc"
 
 #ifdef PLAT_HOST
 static int texts_fit(void)               /* every value of every parameter in its cell, every help in its lines */

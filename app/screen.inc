@@ -264,18 +264,18 @@ static void v_waves(void)                /* families in rows of eight, three row
         }
     }
 }
-static void glo_text(uint32_t g, char *t)
+static void glo_value(uint32_t g, int32_t v, char *t)    /* how a setting reads at v */
 {
     static const char *const SCR[3] = {"AUTO", "SAFE 12 MHZ", "FAST"};
     switch (g) {
-    case G_THEME: put(t, THEMES[set.theme % NTHEMES].name); break;
-    case G_LARGE: put(t, set.large ? "ON" : "OFF"); break;
-    case G_LOWMO: put(t, set.lowmo ? "ON" : "OFF"); break;
-    case G_CH: if (set.midi_ch) put_n(t, set.midi_ch); else put(t, "ALL"); break;
-    case G_TUNE: put(put_n(set.tune > 0 ? put(t, "+") : t, set.tune), " CENTS"); break;
-    default: put(t, SCR[set.screen % 3u]); break;
+    case G_THEME: put(t, THEMES[(uint32_t)v % NTHEMES].name); break;
+    case G_LARGE: case G_LOWMO: put(t, v ? "ON" : "OFF"); break;
+    case G_CH: if (v) put_n(t, v); else put(t, "ALL"); break;
+    case G_TUNE: put(put_n(v > 0 ? put(t, "+") : t, v), " CENTS"); break;
+    default: put(t, SCR[(uint32_t)v % 3u]); break;
     }
 }
+static void glo_text(uint32_t g, char *t) { glo_value(g, glo_get(g), t); }
 static void v_glo(void)
 {
     uint32_t i;

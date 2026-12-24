@@ -5,9 +5,9 @@
     tools/make_site.py VERSION [SRC] [OUT]          (SRC: site/, OUT: build/pages)
 
   index.html  the front page (web/index.html)     emu/      the emulator
-  install/    how to get it (web/install.html)    manual/   the guide
+  install/    the installer                       manual/   the guide
 
-The folders are FM 101's. Only the links between the pages change. (.github/workflows/pages.yml)"""
+Only the links between the pages change. (.github/workflows/pages.yml)"""
 import re
 import shutil
 import sys
@@ -15,8 +15,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 REPO = "https://github.com/BestChickCorea/pleroma"
-PAGES = {"Pleroma Emulator.html": "emu", "Pleroma Guide.html": "manual"}
-WHERE = {**PAGES, "Pleroma Installer.html": "install"}
+PAGES = {"Pleroma Emulator.html": "emu", "Pleroma Guide.html": "manual", "Pleroma Installer.html": "install"}
+# first on the installer page, until a real FM-1 has run Pleroma. Take it out then
+CAUTION = """<div role="note" style="border:2px solid #d9822b;border-radius:10px;padding:12px 16px;margin:0 0 20px">
+<p style="margin:0 0 6px"><strong>This is a beta, and no real FM-1 has run it yet.</strong> It passes its tests on a computer. Installing it is at your own risk.</p>
+<p style="margin:0">First make a full copy of your FM-1 with <a href="https://github.com/jvitkauskas/m-flasher">M-Flasher</a>. Not sure? <a href="../emu/">Play it in your browser</a> instead.</p>
+</div>"""
 
 
 def main():
@@ -26,29 +30,30 @@ def main():
     shutil.rmtree(out, ignore_errors=True)
     for name, where in PAGES.items():
         page = (src / name).read_text(encoding="utf-8")
-        if version not in page:
+        # (the installer has the version from the package's identity, which has no -beta)
+        if (re.sub(r"(\.0)?-.*", "", version) if where == "install" else version) not in page:
             raise SystemExit(f"{src / name} is not version {version}")
-        for other, there in WHERE.items():
+        for other, there in PAGES.items():
             page = re.sub(f'href="{re.escape(other)}(#[^"]*)?"', lambda m: f'href="../{there}/{m[1] or ""}"', page)
-        left = re.findall(r'href="(Pleroma[^"]*)"', page)
+        left = re.findall(r'href="(Pleroma[^"]*\.html[^"]*)"', page)
         if left:
             raise SystemExit(f"{name}: a link that leads nowhere on the site: {left}")
+        if where == "install":
+            if page.count("<main>") != 1:
+                raise SystemExit(f"{name}: no one place for the caution")
+            page = page.replace("<main>", "<main>\n" + CAUTION)
         (out / where).mkdir(parents=True)
         (out / where / "index.html").write_text(page, encoding="utf-8")
-    css = (ROOT / "web" / "index.html").read_text(encoding="utf-8").split("<style>")[1].split("</style>")[0]
+    front = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+    front = front.replace("{{VERSION}}", version).replace("{{REPO}}", REPO)
+    (out / "index.html").write_text(front, encoding="utf-8")
     (out / "img").mkdir()
-    (out / "install").mkdir()
-    for name, to in (("index.html", out / "index.html"), ("install.html", out / "install" / "index.html")):
-        page = (ROOT / "web" / name).read_text(encoding="utf-8")
-        page = page.replace("{{CSS}}", css).replace("{{VERSION}}", version).replace("{{REPO}}", REPO)
-        to.write_text(page, encoding="utf-8")
-        for img in set(re.findall(r'"(?:\.\./)?img/([^"]+)"', page)):
-            shutil.copyfile(ROOT / "docs" / "img" / img, out / "img" / img)
-    for page in (out / "index.html", out / "install" / "index.html"):       # every link of theirs leads somewhere
-        for link in re.findall(r'(?:href|src)="([^":]+)"', page.read_text(encoding="utf-8")):
-            at = page.parent / link.split("#")[0]
-            if not (at / "index.html" if at.is_dir() else at).exists():
-                raise SystemExit(f"{page}: {link} leads nowhere")
+    for img in sorted(set(re.findall(r'"img/([^"]+)"', front))):
+        shutil.copyfile(ROOT / "docs" / "img" / img, out / "img" / img)
+    for link in re.findall(r'(?:href|src)="([^":]+)"', front):          # every link on the front page leads somewhere
+        at = out / link.split("#")[0]
+        if not (at / "index.html" if at.is_dir() else at).exists():
+            raise SystemExit(f"index.html: {link} leads nowhere")
     (out / ".nojekyll").write_text("")
     print(f"site     {out}: {version}, {sum(1 for p in out.rglob('*') if p.is_file())} files")
 

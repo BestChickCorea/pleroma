@@ -1,39 +1,77 @@
-# Pleroma
+<h1 align="center"><a href="https://bestchickcorea.github.io/pleroma/emu/"><img src="docs/readme/banner.png" width="100%" alt="Pleroma: 256 tiny sounds on a map. Hold a chord. Play the place. An FM-1 lies in the circle around the cursor, its screen showing the same map. Click to play it in your browser."></a></h1>
 
-A grain synthesizer firmware for the M-VAVE FM-1 that stores no samples. 256 tiny patches lie on a map, dark to bright and
-calm to noisy. A clock keeps playing the ones around your cursor, at the pitch of the keys you hold. Inspired by IRCAM's
-CataRT. Unofficial: not made or endorsed by M-VAVE. MPL-2.0.
+<p align="center">
+<a href="https://bestchickcorea.github.io/pleroma/emu/"><img src="docs/readme/play.png" height="50" alt="Play it now"></a>&nbsp;
+<a href="https://bestchickcorea.github.io/pleroma/install/"><img src="docs/readme/install.png" height="50" alt="Install it"></a>&nbsp;
+<a href="https://bestchickcorea.github.io/pleroma/emu/#controls"><img src="docs/readme/controls-button.png" height="50" alt="All the controls"></a>&nbsp;
+<a href="https://bestchickcorea.github.io/pleroma/manual/"><img src="docs/readme/guide-button.png" height="50" alt="Read the guide"></a>
+</p>
 
-> **Status: 0.1.0-beta, the first build. It has not yet run on a real FM-1.** Everything below was tested on a computer: the
-> engine, the panel in the simulator, and the browser emulator. Make a full copy of your FM-1 with
-> [M-Flasher](https://github.com/jvitkauskas/m-flasher) before you install it. It is at your own risk.
+<p align="center"><b>Turn the M-VAVE FM-1 into a grain synthesizer with no samples in it.</b><br>
+Every grain is a tiny synth patch, played at the pitch of your keys. Slide from dark to bright and from calm to noisy, and one held chord becomes a groove, a choir, rain on glass, or a broken radio.</p>
 
-<img src="docs/img/screen-map.png" width="240" alt="The map: 256 marks, a crosshair and a circle"> <img src="docs/img/screen-notes.png" width="240" alt="A scale on a piano octave"> <img src="docs/img/screen-waves.png" width="240" alt="Wavetables as pictures">
+<table>
+<tr>
+<td width="50%" valign="top">
+<a href="https://bestchickcorea.github.io/pleroma/emu/"><img src="docs/readme/emulator.jpg" alt="The emulator: the whole FM-1 on a web page, playing First Light"></a>
+<h3><a href="https://bestchickcorea.github.io/pleroma/emu/">▶ Play it in your browser</a></h3>
+The real firmware, with sound. No FM-1 needed. Click the screen, then press <b>PLAY/STOP</b>.
+</td>
+<td width="50%" valign="top">
+<a href="https://bestchickcorea.github.io/pleroma/install/"><img src="docs/readme/installer.jpg" alt="The installer page, with its warning to back up first"></a>
+<h3><a href="https://bestchickcorea.github.io/pleroma/install/">Install it on your FM-1</a></h3>
+Over USB, from Chrome or Edge on a computer. <b>A beta that no real FM-1 has run yet:</b> make a full copy with <a href="https://github.com/jvitkauskas/m-flasher">M-Flasher</a> first.
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<a href="https://bestchickcorea.github.io/pleroma/install/#controls"><img src="docs/readme/controls.jpg" alt="The Controls page: the map with a cursor to drag, and every control beside it"></a>
+<h3><a href="https://bestchickcorea.github.io/pleroma/install/#controls">Shape it from your computer</a></h3>
+Drag the cursor over the map. All the controls are on one page, live over USB, each with what it does. They are under the <a href="https://bestchickcorea.github.io/pleroma/emu/#controls">emulator</a> too.
+</td>
+<td width="50%" valign="top">
+<a href="https://bestchickcorea.github.io/pleroma/manual/"><img src="docs/readme/guide.jpg" alt="The guide, open at the quick start"></a>
+<h3><a href="https://bestchickcorea.github.io/pleroma/manual/">Read the guide</a></h3>
+A quick start, then every page: the map, rhythm, scales, engines, wavetables and saving.
+</td>
+</tr>
+</table>
 
-* **Five engines** on one map: FM with a wavefolder, wavetables, plucked strings, tuned noise, vowels
-* **128 wavetables**, chosen by their pictures, all on the FM-1
-* **Four ways to play it:** a loop that slowly changes, a chain of like sounds, a scatter, or one smooth voice
-* **Rhythm:** free from 5 to 80 grains a second, a grid with swing, or Euclidean patterns. It follows a MIDI clock
-* **Scales** for your notes, and grains that leap about on them
-* Drive, crush, a wobbly echo, and space
-* Four notes, PLAY to leave it running, a latch, 16 scenes and 16 of your own
-* Phthalo green, and seven more colour themes on [Base16](https://github.com/tinted-theming/home) lines; large print; a screen reader's text
+## You play a place
 
-## Try it
+<p align="center"><img src="docs/readme/map.gif" width="760" alt="The map playing: the cursor circles by itself, and the marks inside its ring flash as they sound"></p>
 
-**[Play it in your browser](https://bestchickcorea.github.io/pleroma/emu/)**, or start at [the web page](https://bestchickcorea.github.io/pleroma/). The controls sit where they do on its siblings,
-[FM 101](https://bestchickcorea.github.io/fm-101/) and [Subtract 101](https://github.com/BestChickCorea/subtract-101): SELECT is the sound, PLAY runs it, SAVE, SELECT and SAVE keep it.
+Left is dark and right is bright. Low is calm and high is noisy. A clock keeps playing the sounds around your cursor, and the ones you hear light up. Set the cursor to orbit or wander, and both hands are free for the knobs.
 
-The same pages are in [`site/`](site/): download a page, open it in your browser.
+<table>
+<tr>
+<td align="center" valign="top" width="25%"><img src="docs/img/screen-rhythm.png" width="200" alt="A 13-step Euclidean pattern"><br><b>Give it a pulse</b><br>Free, on a grid with swing, or Euclidean. It follows a MIDI clock.</td>
+<td align="center" valign="top" width="25%"><img src="docs/img/screen-notes.png" width="200" alt="A scale on an octave of piano keys"><br><b>Stay in key</b><br>13 scales. Grains leap about on them, so one held note becomes a tune.</td>
+<td align="center" valign="top" width="25%"><img src="docs/img/screen-waves.png" width="200" alt="Rows of small wave pictures, some lit"><br><b>Pick waves by eye</b><br>128 wavetables, all on the FM-1. Light the ones you like.</td>
+<td align="center" valign="top" width="25%"><img src="docs/img/screen-engines.png" width="200" alt="Five engines, each with its own mark"><br><b>Mix five engines</b><br>FM, wavetables, plucks, noise and voices, on one map.</td>
+</tr>
+</table>
 
-| File | What |
-| --- | --- |
-| `Pleroma Emulator.html` | The firmware itself, in the browser, with sound. No FM-1 needed |
-| `Pleroma Guide.html` | How to play it |
-| `Pleroma Installer.html` | Back up, then install over USB (Chrome or Edge) |
-| `pleroma.fwsc` | The firmware package alone |
+- **Four ways to choose the next grain:** a loop that slowly changes, a chain of like sounds, a scatter, or one smooth gliding voice.
+- **Effects with character:** drive, an old sampler's crunch, an echo that wobbles, and space.
+- **16 scenes to start from**, and 16 places for your own. Saving waits for silence, so it never clicks.
+- **Easy on the eyes:** phthalo green, and seven more color themes on [Base16](https://github.com/tinted-theming/home) lines. Large print, low motion, and text for a screen reader.
 
-The FM-1's firmwares share one place for what they save, so changing firmware can lose what another one kept. Back up first.
+## Your first minute
+
+1. Open the [emulator](https://bestchickcorea.github.io/pleroma/emu/) and click its screen.
+2. Press **PLAY/STOP**. It plays a chord by itself. Your own keys change it.
+3. Turn **SELECT** to hear the other scenes.
+4. Turn **KNOB 1** and **KNOB 2** to move over the map.
+5. Turn **ALGORITHM**: the same place, four ways to play it.
+
+## Before you install
+
+> **This is a beta, tested on a computer only.** [What was tested, and what was not](docs/release-notes.md). Installing it is at your own risk.
+
+- Make a full copy of your FM-1 with [M-Flasher](https://github.com/jvitkauskas/m-flasher) first, so you can always go back.
+- The FM-1's firmwares share one place for what they save. Changing firmware can lose what another one kept.
+- The firmware file is on the [releases page](https://github.com/BestChickCorea/pleroma/releases). The same pages, to open from disk, are in [`site/`](site/).
 
 ## Build and test
 
@@ -52,16 +90,17 @@ needs Emscripten, or clang with a WASI C library.
 | `app/dsp/corpus_data.h`, `wave_data.h` | The map and the wavetables. Generated: don't edit |
 | `tools/generate_corpus.py` | Renders thousands of patches through the engine, measures them, keeps 256 that fill the map |
 | `tools/generate_waves.py` | The wavetables, from formulas |
-| `app/app.c`, `themes.inc`, `screen.inc`, `panel.inc` | The app on fm1-base: storage and the saver, colours, pages, controls |
+| `app/app.c`, `themes.inc`, `screen.inc`, `panel.inc` | The app on fm1-base: storage and the saver, colors, pages, controls |
 | `app/tests/`, `tests/` | Simulator scripts; the engine's tests; the emulator's |
-| `web/`, `docs/guide.html`, `tools/make_*.py` | The pages and what fills them in |
+| `app/remote.inc`, `web/control/` | The controls over USB, and the page that shows them |
+| `web/`, `docs/guide.html`, `tools/make_*` | The pages and what fills them in |
 | `base/` | fm1-base, a submodule |
 
 A new map: `tools/generate_corpus.py --seed 8`, then `./build.sh`.
 
 ## Thanks
 
-[fm1-base](https://github.com/charlesvestal/fm1-base) and its felucca-bsp (MPL-2.0), and pi32v2-llvm. FM operators and the
-silent saver come from [FM 101](https://github.com/BestChickCorea/fm-101), the wavefolder from
-[Hivegrind FM1](https://github.com/BestChickCorea/hivegrind-fm1). The package carries three files from JieLi's AC79 SDK
-(Apache-2.0), as every FM-1 package does.
+[fm1-base](https://github.com/charlesvestal/fm1-base) and its felucca-bsp (MPL-2.0), and Julius Vitkauskas's pi32v2-llvm. The idea of playing a
+map of sounds comes from IRCAM's CataRT. The package carries three files from JieLi's AC79 SDK (Apache-2.0), as every FM-1 package does.
+
+Unofficial: not made or endorsed by M-VAVE. MPL-2.0.

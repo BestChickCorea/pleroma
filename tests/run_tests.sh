@@ -24,6 +24,8 @@ done
 if command -v node >/dev/null 2>&1 && [ -f app/build/emu/app.wasm ]; then
     out=$(node tests/emu_smoke.mjs app/build/emu/app.wasm 2>&1) || { echo "$out"; exit 1; }
     echo "$out" | tail -1
+    node tests/control_test.mjs app/build/emu/app.wasm
+    node tools/make_controls.mjs app/build/emu/app.wasm --check
 else
     [ -z "$CI" ] || { echo "no node or no app.wasm: the emulator's test did not run"; exit 1; }
     echo "skipped: the emulator's test (it needs node and app/build/emu/app.wasm)"

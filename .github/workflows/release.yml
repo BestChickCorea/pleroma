@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MPL-2.0
 # Pleroma's release: built from source on GitHub by the shared FM-1 builder, its files signed with where they
-# came from, so anyone can check they were built from this source. As Subtract 101's (from fm1-base's template).
+# came from, so anyone can check they were built from this source. (From fm1-base's template.)
 #
 # To release X.Y: set APP_VERSION in app/app.h to it, write docs/release-notes.md, try that build on an FM-1, then
 # git tag vX.Y && git push origin vX.Y (vX.Y-beta: marked as a pre-release), or publish an empty release with that new tag on GitHub's own page: the files
@@ -96,7 +96,7 @@ jobs:
         cp app/build/$pkg.bin "$out/$pkg-$version-app.bin"
         cp app/build/firmware.json $out/
         # the pages, for the web site (pages.yml)
-        (cd site && zip -q "../$out/$pkg-$version-pages.zip" "Pleroma Emulator.html" "Pleroma Guide.html")
+        (cd site && zip -q "../$out/$pkg-$version-pages.zip" "Pleroma Emulator.html" "Pleroma Guide.html" "Pleroma Installer.html")
         # the licences (ours, fm1-base's and felucca-bsp's, the SDK files' Apache-2.0) and the compiler that built it
         cp LICENSE $out/licences/LICENSE-pleroma.txt
         cp base/LICENSE $out/licences/LICENSE-fm1-base.txt

@@ -6,12 +6,13 @@
 
 #define APP_NAME "PLEROMA"
 #ifndef APP_VERSION                      /* the one place for the version. X.Y.Z, or X.Y.Z-beta, is a release; -dev is not */
-#define APP_VERSION "0.1.0-beta"
+#define APP_VERSION "0.2.0-beta"
 #endif
 #define APP_SPLASH_RGB RGB(126, 232, 160)
 #define APP_BLOCK 128u                   /* 2.9 ms, the engine's block */
 #define APP_OVERLOAD
 #define APP_BATTERY_RAW
+#define APP_SYSEX                        /* the controls over USB (remote.inc) */
 #define APP_TOUCH                        /* pressure, from the lowest 20 keys (lib/touch.h) */
 
 enum { OBJ_SCENES, OBJ_SETTINGS, OBJ_PANEL, OBJ_NOBJ };          /* U01-U16, the settings, the panel's own */

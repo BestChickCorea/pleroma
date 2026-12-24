@@ -87,20 +87,37 @@ static void save_store(void)
     put(t + 3, " KEPT");
     app_say(t, pl_quiet(&eng) ? "SAVING" : "WRITTEN WHEN THE SOUND STOPS");
 }
-static void glo_turn(int32_t e)
+static int32_t glo_get(uint32_t g)
 {
-    const int32_t one = e > 0 ? 1 : -1;
-    char t[48];
-    switch (ui.glo) {
-    case G_THEME: set.theme = (uint8_t)(((int32_t)set.theme + one + (int32_t)NTHEMES) % (int32_t)NTHEMES); theme_set(set.theme); break;
-    case G_LARGE: set.large = e > 0; break;
-    case G_LOWMO: set.lowmo = e > 0; break;
-    case G_CH: set.midi_ch = (uint8_t)clamp((int32_t)set.midi_ch + one, 0, 16); break;
-    case G_TUNE: set.tune = (int8_t)clamp((int32_t)set.tune + e, -50, 50); break;
-    default: set.screen = (uint8_t)clamp((int32_t)set.screen + one, 0, 2); screen_speed(); break;
+    return g == G_THEME ? (int32_t)(set.theme % NTHEMES) : g == G_LARGE ? set.large : g == G_LOWMO ? set.lowmo : g == G_CH ? set.midi_ch : g == G_TUNE ? set.tune : set.screen;
+}
+static void glo_range(uint32_t g, int32_t *lo, int32_t *hi)
+{
+    *lo = g == G_TUNE ? -50 : 0;
+    *hi = g == G_THEME ? (int32_t)NTHEMES - 1 : g == G_CH ? 16 : g == G_TUNE ? 50 : g == G_SCREEN ? 2 : 1;
+}
+static void glo_put(uint32_t g, int32_t v)               /* v: in its range */
+{
+    switch (g) {
+    case G_THEME: set.theme = (uint8_t)v; theme_set(set.theme); break;
+    case G_LARGE: set.large = (uint8_t)v; break;
+    case G_LOWMO: set.lowmo = (uint8_t)v; break;
+    case G_CH: set.midi_ch = (uint8_t)v; break;
+    case G_TUNE: set.tune = (int8_t)v; break;
+    default: set.screen = (uint8_t)v; screen_speed(); break;
     }
     settings_apply();
     save_ask(OBJ_SETTINGS);
+    ui.redraw = 1;
+}
+static void glo_turn(int32_t e)
+{
+    char t[48];
+    int32_t lo, hi, v = glo_get(ui.glo) + (ui.glo == G_TUNE ? e : e > 0 ? 1 : -1);
+    glo_range(ui.glo, &lo, &hi);
+    if (ui.glo == G_THEME)               /* (round and round) */
+        v = v < lo ? hi : v > hi ? lo : v;
+    glo_put(ui.glo, clamp(v, lo, hi));
     if (ann_on()) {
         glo_text(ui.glo, put(put(t, G_NAME[ui.glo]), " "));
         ann_later(t, 0, 200u, plat_ms());

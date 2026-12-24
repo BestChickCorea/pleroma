@@ -150,6 +150,27 @@ def with_backup(html, bak):
     return one(html, "web/installer.html", "</body>", "<script>\n(() => {\n" + js + "\n})();\n</script>" + close + "</body>")
 
 
+def controls_module():
+    """web/control as one module, with its controls.json inside: for the installer's Controls tab and the emulator's page"""
+    ctl = ROOT / "web" / "control"
+    js = "\n".join(ms.strip_module(p.read_text(encoding="utf-8")) for p in (BASE / "web" / "fm1ports.js", ctl / "pl.js", ctl / "panel.js"))
+    snap = json.loads((ctl / "controls.json").read_text(encoding="utf-8"))
+    snap["version"] = re.search(r'#define APP_VERSION "([^"]+)"', (APP / "app.h").read_text()).group(1)
+    js = one(js, "web/control/panel.js", "/*SNAP*/null", json.dumps(snap, separators=(",", ":")).replace("<", "\\u003c"))
+    return js, (ctl / "panel.css").read_text(encoding="utf-8")
+
+
+def with_controls(html):
+    """the Controls tab: every control live over USB, its scripts one module of their own"""
+    js, css = controls_module()
+    html = one(html, "installer", "</style>\n</head>", css + "</style>\n</head>")
+    html = one(html, "installer", "<body>\n", '<body>\n<div class="tabs" role="tablist" aria-label="This page">'
+               '<button type="button" role="tab" id="tab-install" aria-selected="true">Install</button>'
+               '<button type="button" role="tab" id="tab-controls" aria-selected="false" aria-controls="plc">Controls</button></div>\n')
+    return one(html, "installer", "</body>", '<div id="plc" role="tabpanel" aria-labelledby="tab-controls" hidden></div>\n'
+               '<script type="module">\n' + js + "\n</script>\n</body>")
+
+
 def main():
     pkg = Path(sys.argv[1]) if len(sys.argv) > 1 else APP / "build" / "pleroma.fwsc"
     out = Path(sys.argv[2]) if len(sys.argv) > 2 else ROOT / "site"
@@ -216,6 +237,7 @@ def main():
             raise SystemExit("web/installer.html: its colours changed (tools/make_installer.py)")
         html = html.replace(old, new)
 
+    html = with_controls(html)
     out.mkdir(parents=True, exist_ok=True)
     (out / INSTALLER).write_text(html, encoding="utf-8")
     print(f"installer {out / INSTALLER} ({len(html) // 1024} KB): {name} {version}, {product}, "
