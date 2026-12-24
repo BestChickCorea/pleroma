@@ -44,7 +44,7 @@ const at = key => values[byKey.get(key).i];
 const say = (t, bad) => { ui.status.keeping = false; ui.status.textContent = t; ui.status.classList.toggle('bad', !!bad); };
 const reads = (c, v = values[c.i]) => (c.choices ? c.choices[v - c.lo] : words.get(c.key)?.[v - c.lo]) ?? String(v);
 const placeOf = c => (c.scope ? `LINE ${c.knob}` : KNOB[c.knob] ?? '');
-const wayTo = c => `On the FM-1: ${c.knob > 4 ? `the ${KNOB[c.knob]} knob` : c.scope ? `press GLO, SELECT to line ${c.knob}, turn KNOB 1` : `press ${PAGES[c.page][1]}, turn ${KNOB[c.knob]}`}`;
+const wayTo = c => `On the FM-1: ${c.scope ? `press GLO, SELECT to line ${c.knob}, turn KNOB 1` : c.knob > 4 ? `the ${KNOB[c.knob]} knob` : `press ${PAGES[c.page][1]}, turn ${KNOB[c.knob]}`}`;
 
 /* ---- undo: a step is one drag, one press, or a run of key presses on one control ---- */
 let steps = [], held = 0, grips = 0;                           // held: the number of the drag under way, 0 if none

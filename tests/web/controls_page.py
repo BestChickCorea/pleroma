@@ -80,6 +80,7 @@ with sync_playwright() as p:
         g.select_option("#plc-to", "4"); g.fill("#plc-name", "from the web"); g.click(".plc-dialog button[type=submit]")
         g.wait_for_function("/^Saved/.test(document.getElementById('plc-status').textContent)", timeout=20000)
         check(g.eval_on_selector("#plc-slot", "s => s.selectedOptions[0].textContent") == "U05 FROM THE WEB", f"{where}: saved under its name")
+        check("line 6, turn KNOB 1" in g.get_attribute('[data-key="settings.screen_speed"] .plc-at', "title"), f"{where}: the way to a setting")
         small = g.evaluate("[...document.querySelectorAll('#plc :is(button, select, input[type=range])')].filter(e => e.getClientRects().length && !e.matches('.plc-wave')).filter(e => e.getBoundingClientRect().height < 43).length")
         check(small == 0, f"{where}: everything is large enough to press ({small} are not)")
 
