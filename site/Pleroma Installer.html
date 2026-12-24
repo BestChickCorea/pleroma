@@ -235,7 +235,7 @@ body.plc-on .tabs { max-width: 1440px; padding: 4px 20px 0; }
 <main>
   <button type="button" class="lang" id="lang" lang="ja">日本語</button>
   <h1>Back up and install Pleroma</h1>
-  <div class="fwbox" role="note" aria-label="The firmware in this page"><p class="fwname">Pleroma 0.2</p><p class="small">The firmware inside this page: built 24 Dec 2026, 19:46 UTC from commit c1c56fa. Identity FM-1_365000200, 616,561 bytes, SHA-256 <code>6b9fd7d3dafefd58</code>…</p></div>
+  <div class="fwbox" role="note" aria-label="The firmware in this page"><p class="fwname">Pleroma 0.2</p><p class="small">The firmware inside this page: built 24 Dec 2026, 19:49 UTC from commit bff8e92. Identity FM-1_365000200, 616,561 bytes, SHA-256 <code>6b9fd7d3dafefd58</code>…</p></div>
   <p data-t="intro">Connect the FM-1 by USB, then press Install. It works in Chrome or Edge; the browser asks once to allow MIDI: allow it.</p>
   <p data-t="warn">Do not unplug the USB cable while writing.</p>
   <p class="small" data-t="direct"></p>
@@ -2620,7 +2620,7 @@ const at = key => values[byKey.get(key).i];
 const say = (t, bad) => { ui.status.keeping = false; ui.status.textContent = t; ui.status.classList.toggle('bad', !!bad); };
 const reads = (c, v = values[c.i]) => (c.choices ? c.choices[v - c.lo] : words.get(c.key)?.[v - c.lo]) ?? String(v);
 const placeOf = c => (c.scope ? `LINE ${c.knob}` : KNOB[c.knob] ?? '');
-const wayTo = c => `On the FM-1: ${c.knob > 4 ? `the ${KNOB[c.knob]} knob` : c.scope ? `press GLO, SELECT to line ${c.knob}, turn KNOB 1` : `press ${PAGES[c.page][1]}, turn ${KNOB[c.knob]}`}`;
+const wayTo = c => `On the FM-1: ${c.scope ? `press GLO, SELECT to line ${c.knob}, turn KNOB 1` : c.knob > 4 ? `the ${KNOB[c.knob]} knob` : `press ${PAGES[c.page][1]}, turn ${KNOB[c.knob]}`}`;
 
 /* ---- undo: a step is one drag, one press, or a run of key presses on one control ---- */
 let steps = [], held = 0, grips = 0;                           // held: the number of the drag under way, 0 if none
