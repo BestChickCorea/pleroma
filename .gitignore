@@ -1,0 +1,8 @@
+/build/
+app/build/
+app/web/
+firmware-usb.json
+firmware.json
+__pycache__/
+.DS_Store
+node_modules/

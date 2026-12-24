@@ -1,0 +1,379 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+/* Pleroma: the app. Part of fm1-base's unity build, after the platform (gfx.c and announce.c are in scope).
+ *   app.c       the sound on both cores, what is stored, the saver, start-up
+ *   themes.inc  the colours: Base16 schemes, phthalo green first
+ *   screen.inc  the map and the pages
+ *   panel.inc   keys, knobs, buttons, lights */
+#include "fastmath.h"
+#include "pl_engine.h"
+
+_Static_assert(APP_BLOCK == PL_BLOCK, "one block");
+#define NUSER 16u
+#define NSLOTS (PL_NSCENES + NUSER)
+
+/* ------------------------------------------------------------------ sound --- */
+static PLAT_POOL pl_mem_t mem;
+static PLAT_POOL pl_t eng;
+static volatile uint8_t two_cores, midi_ch_in;
+static volatile uint32_t midi_seen;
+
+static void cpu1_job(uint32_t arg) { (void)arg; pl_voices(&eng, 1); }
+
+static volatile uint32_t late_at, late_n;        /* overload: when last, and how many blocks running */
+void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)      /* the audio interrupt, core 0 */
+{
+    static float now;
+    const float gain = (float)master_q12 * (1.0f / 4096.0f) * 8300000.0f;
+    uint32_t pkt, i, done;
+    int port;
+    while (plat_midi_in(&pkt, &port)) {
+        const uint32_t st = (pkt >> 8) & 0xFFu, a = (pkt >> 16) & 127u, b = (pkt >> 24) & 127u, ch = midi_ch_in;
+        if (st >= 0xF8u) {
+            pl_midi_clock(&eng, st);
+            continue;
+        }
+        if (st < 0x80u || st >= 0xF0u || (ch && (st & 15u) != ch - 1u))
+            continue;
+        if ((st & 0xF0u) == 0x90u && b)
+            pl_note_on(&eng, a), midi_seen++;
+        else if ((st & 0xF0u) == 0x80u || (st & 0xF0u) == 0x90u)
+            pl_note_off(&eng, a);
+        else if ((st & 0xF0u) == 0xB0u && (a == 120u || a == 123u))
+            pl_all_off(&eng);
+    }
+    for (done = 0; done + PL_BLOCK <= n; done += PL_BLOCK) {
+        int handed;
+        pl_begin(&eng);
+        handed = two_cores && eng.ndeal[1] && plat_cpu2_run(cpu1_job, 0);
+        pl_voices(&eng, 0);
+        if (!handed || plat_cpu2_wait() != 0)
+            pl_voices(&eng, 1);          /* one core, or the second was given up: here (it starts its bus from nothing) */
+        pl_end(&eng);
+        for (i = 0; i < PL_BLOCK; i++) {
+            now += (gain - now) * 0.004f;        /* MASTER glides */
+            lr[2u * (done + i)] = (int32_t)(eng.l[i] * now);
+            lr[2u * (done + i) + 1u] = (int32_t)(eng.r[i] * now);
+        }
+    }
+}
+void app_panic(void) { eng.panic = 1; }
+/* A block took over 90 % of its time. A note goes; if it goes on and on, everything does, so the keys, the screen and
+ * the watchdog get their turn. In the interrupt: an overloaded main loop never runs. */
+void app_overload(void)
+{
+    const uint32_t f = eng.frames;
+    late_n = f - late_at <= 4u * PL_BLOCK ? late_n + 1u : 1u;
+    late_at = f;
+    if (late_n >= 8u)
+        eng.panic = 1, late_n = 0;
+    else if (late_n & 1u)
+        eng.shed = 1;
+}
+
+/* ----------------------------------------------------------------- stored --- */
+#define SET_MAGIC 0x53524C50u            /* "PLRS" */
+typedef struct {
+    uint32_t magic;
+    uint8_t version, slot, theme, midi_ch;
+    int8_t tune, octave;
+    uint8_t large, lowmo;                /* large print; the pictures move four times a second */
+    uint8_t screen;                      /* SCR_* */
+    uint8_t rsv[3];
+} settings_t;
+_Static_assert(sizeof(settings_t) == 16u && sizeof(scene_t) == 64u, "stored sizes: a change needs a new version");
+static settings_t set;
+static scene_t user[NUSER];
+static scene_t cur, stored;              /* the edit, and the slot as saved */
+
+static void slot_scene(uint32_t slot, scene_t *s)
+{
+    if (slot < PL_NSCENES)
+        pl_scene_factory(slot, s);
+    else
+        *s = user[(slot - PL_NSCENES) % NUSER];
+}
+static void user_blank(uint32_t i)
+{
+    pl_scene_factory(0, &user[i]);
+    memset(user[i].name, 0, PL_NAME);
+    memcpy(user[i].name, "EMPTY", 5);
+    pl_scene_seal(&user[i]);
+}
+static void storage_load(void)
+{
+    uint32_t i;
+    const int n = plat_store_load(OBJ_SCENES, user, sizeof user);
+    for (i = 0; i < NUSER; i++)          /* another firmware may have written here: each scene proves itself */
+        if (n != (int)sizeof user || !pl_scene_valid(&user[i]))
+            user_blank(i);
+    if (plat_store_load(OBJ_SETTINGS, &set, sizeof set) != (int)sizeof set || set.magic != SET_MAGIC || set.version != 1u
+        || set.slot >= NSLOTS || set.midi_ch > 16u || set.tune < -50 || set.tune > 50 || set.octave < -3 || set.octave > 3
+        || set.large > 1u || set.lowmo > 1u || set.screen > 2u) {
+        memset(&set, 0, sizeof set);
+        set.magic = SET_MAGIC;
+        set.version = 1;
+    }
+}
+
+/* ---- the saver ---- (FM 101's) A flash write stops the whole chip for a moment: a click, and a flash of the lights. So
+ * nothing here writes when it is asked to. It is marked, and written when no key is held, nothing sounds (pl_quiet) and
+ * the panel has been still, with the lights put out first. What was saved already plays from memory. */
+#define SAVE_STILL 700u
+#define SAVE_DARK 12u
+static struct { uint8_t want, held, tell; uint32_t dark_at, touched, retry, done; } sv;
+static void save_ask(uint32_t obj) { sv.want |= (uint8_t)(1u << obj); }
+static void save_touch(void) { sv.touched = plat_ms(); sv.dark_at = 0; }
+static void save_tick(uint32_t now)
+{
+    uint32_t obj;
+    int rc;
+    if (!sv.want || sv.held || plat_keys() || plat_buttons() || !pl_quiet(&eng) || now - sv.touched < SAVE_STILL
+        || (sv.retry && (int32_t)(now - sv.retry) < 0)) {
+        sv.dark_at = 0;
+        return;
+    }
+    if (!sv.dark_at) {
+        sv.dark_at = now | 1u;
+        plat_lights(0, 0, 0, 0, 0);
+        return;
+    }
+    if (now - sv.dark_at < SAVE_DARK)
+        return;
+    obj = sv.want >> OBJ_SCENES & 1u ? OBJ_SCENES : OBJ_SETTINGS;          /* one, then look again: a key may be down by now */
+    rc = obj == OBJ_SCENES ? plat_store_save(obj, user, sizeof user) : plat_store_save(obj, &set, sizeof set);
+    if (rc) {
+        sv.retry = (now + 5000u) | 1u;
+        app_say("NOT SAVED YET", "TRYING AGAIN SOON");
+        return;
+    }
+    sv.retry = 0;
+    sv.want &= (uint8_t)~(1u << obj);
+    sv.done++;
+    if (obj == OBJ_SCENES && sv.tell) {
+        sv.tell = 0;
+        app_say("SAVED", "SAFE TO SWITCH OFF");
+    }
+}
+
+/* the panel's speed. AUTO: M-VAVE's own 12 MHz on FM-1s with the newer flash, where the newer panels mostly are, and
+ * fast elsewhere (fm1-base's lcd_slow_newer). SAFE: 12 MHz on any. FAST: 60 */
+enum { SCR_AUTO, SCR_SAFE, SCR_FAST };
+static void screen_speed(void)
+{
+#if defined(FM1B_LCD_SLOW_NEWER) && FM1B_LCD_SLOW_NEWER && !defined(PLAT_HOST)
+    static uint32_t at_boot = 0xFFFFFFFFu;
+    if (at_boot == 0xFFFFFFFFu)
+        at_boot = lcd_baud_run;
+    lcd_sync();
+    lcd_baud_run = set.screen == SCR_SAFE ? LCD_BAUD_NEWER : set.screen == SCR_FAST ? LCD_BAUD : at_boot;
+    fm1_lcd_baud(lcd_baud_run);          /* (felucca-bsp's; nothing is being sent) */
+#endif
+}
+static void settings_apply(void)
+{
+    midi_ch_in = set.midi_ch;
+    eng.tune = (float)set.tune * 0.01f;
+}
+
+void app_init(void)
+{
+    pl_init(&eng, &mem);
+    storage_load();
+    settings_apply();
+    slot_scene(set.slot, &stored);
+    cur = stored;
+    eng.s = cur;                         /* (before the audio starts: no hand-over needed) */
+    pl_waves_changed(&eng);
+    two_cores = plat_cpu2_set(1) == 0;   /* only here: before the audio and the timers start */
+}
+
+/* --------------------------------------------------------------------- UI --- */
+enum { PG_MAP, PG_GRAIN, PG_MOVE, PG_RHYTHM, PG_PATTERN, PG_PITCH, PG_FX, PG_ENGINES, PG_WAVES, PG_GLO, NPAGES };
+#define NONE (-1)
+#define BIG_MS 1500u                     /* how long a turned knob's value stays large */
+#define HOLD_MS 350u                     /* GLO held this long: large print while it is down */
+static struct {
+    uint8_t page, redraw, sel_down, saving, slot_to, name_pos, compare, glo, latch;
+    uint8_t engine, wave;                /* the cursors of the two picture pages */
+    uint8_t glo_down, glo_used, zoom;
+    int16_t touched;                     /* the parameter turned last, or NONE */
+    uint32_t big_until, glo_at, keys, btn, msg_until, turned_at[NE], hits;
+    int8_t held[NKEYS];
+    char name[PL_NAME], msg[2][32];
+    scene_t keep;                        /* the edit, while A plays */
+    uint8_t glow[PL_CORPUS];
+} ui;
+
+static uint32_t len_of(const char *s) { uint32_t n = 0; while (s[n]) n++; return n; }     /* (the FM-1's C library is tiny) */
+static char *put(char *d, const char *s) { while (*s) *d++ = *s++; *d = 0; return d; }
+static char *put_n(char *d, int32_t v)
+{
+    char t[12];
+    uint32_t n = 0, u = (uint32_t)(v < 0 ? -v : v);
+    if (v < 0)
+        *d++ = '-';
+    do t[n++] = (char)('0' + u % 10u); while (u /= 10u);
+    while (n)
+        *d++ = t[--n];
+    *d = 0;
+    return d;
+}
+void app_say(const char *a, const char *b)
+{
+    uint32_t i, k;
+    char t[72];
+    for (k = 0; k < 2u; k++) {
+        const char *s = k ? b : a;
+        for (i = 0; i + 1u < sizeof ui.msg[0] && s && s[i]; i++)
+            ui.msg[k][i] = s[i];
+        ui.msg[k][i] = 0;
+    }
+    ui.msg_until = plat_ms() + 1500u;
+    ui.redraw = 1;
+    if (ann_on()) {
+        put(put(put(t, ui.msg[0]), ". "), ui.msg[1]);
+        ann_say(t, 0, ANN_NOW);
+    }
+}
+static void slot_name(uint32_t s, char *t)
+{
+    const uint32_t n = s < PL_NSCENES ? s + 1u : s - PL_NSCENES + 1u;
+    t[0] = s < PL_NSCENES ? 'F' : 'U';
+    t[1] = (char)('0' + n / 10u);
+    t[2] = (char)('0' + n % 10u);
+    t[3] = 0;
+}
+static int edited(void) { return memcmp(&cur, &stored, P_N + sizeof cur.waves) != 0; }
+
+/* what KNOB i + 1 is on this page */
+static int32_t knob_param(uint32_t i)
+{
+    static const int8_t K[NPAGES][4] = {
+        [PG_MAP] = {P_X, P_Y, P_RATE, P_SCATTER},         [PG_GRAIN] = {P_STRETCH, P_CHANGE, P_CLOCKS, P_PRESS},
+        [PG_MOVE] = {P_MOVE, P_SPEED, P_SIZE, NONE},      [PG_RHYTHM] = {P_RHYTHM, P_TEMPO, P_DIV, P_SWING},
+        [PG_PATTERN] = {P_STEPS, P_HITS, P_ROTATE, P_ACCENT}, [PG_PITCH] = {P_KEY, P_SCALE, P_SPREAD, P_SHIFT},
+        [PG_FX] = {P_DRIVE, P_CRUSH, P_ECHO, P_SPACE},    [PG_ENGINES] = {NONE, NONE, NONE, P_LEVEL},
+        [PG_WAVES] = {NONE, NONE, NONE, NONE},            [PG_GLO] = {NONE, NONE, NONE, NONE}};
+    if (ui.page == PG_MAP && i == 2u && cur.p[P_RHYTHM] != RHY_FREE)
+        return P_DIV;                    /* in time: the step is the rate */
+    return K[ui.page][i];
+}
+
+enum { G_THEME, G_LARGE, G_LOWMO, G_CH, G_TUNE, G_SCREEN, G_N };
+static const char *const G_NAME[G_N] = {"THEME", "LARGE PRINT", "LOW MOTION", "MIDI CHANNEL", "MASTER TUNE", "SCREEN SPEED"};
+static const char *const G_HELP[G_N] = {"Phthalo green first; Base16 schemes after it.", "Every page as four big values. Or hold GLO for as long as you need it.",
+    "The pictures move four times a second.", "Which channel is heard, and sent.", "Match other instruments.",
+    "SAFE if this screen shows noise or wrong colours."};
+static void glo_text(uint32_t g, char *t);
+static int theme_fails(void);
+
+#include "themes.inc"
+#include "screen.inc"
+#include "panel.inc"
+
+/* ---------------------------------------------------------------- backup --- */
+int app_backup_playing(void) { return !pl_quiet(&eng); }
+void app_backup_flush(void)              /* a backup reads the flash: what waits is written first (it asks only when quiet) */
+{
+    if (sv.want & 1u << OBJ_SCENES) (void)plat_store_save(OBJ_SCENES, user, sizeof user);
+    if (sv.want & 1u << OBJ_SETTINGS) (void)plat_store_save(OBJ_SETTINGS, &set, sizeof set);
+    sv.want = 0;
+}
+void app_backup_hold(int on) { sv.held = (uint8_t)(on != 0); }
+void app_backup_restored(void)
+{
+    storage_load();
+    settings_apply();
+    theme_set(set.theme);
+    slot_go(set.slot);
+    app_say("RESTORED", "YOUR SCENES");
+}
+
+void app_ui_init(void)
+{
+    ui.touched = NONE;
+    ui.hits = eng.hits;
+    theme_set(set.theme);
+    screen_speed();
+    touch_on(1);
+    lcd_fill(0, 0, 240, 240, C_BLACK);
+    ui.redraw = 1;
+}
+void app_input_only(void) { input(); }
+void app_frame(void)
+{
+    static uint32_t last;
+    const uint32_t now = plat_ms();
+    input();
+    zoom_tick(now);
+    save_tick(now);
+    if (!sv.dark_at)
+        lights(now);
+    speak(now);
+    if (ui.msg_until && (int32_t)(now - ui.msg_until) >= 0)
+        ui.msg_until = 0, ui.redraw = 1;
+    if (!sv.dark_at && (ui.redraw || now - last >= (set.lowmo ? 250u : 40u))) {
+        ui.redraw = 0;
+        last = now;
+        draw(now);
+    }
+}
+
+#ifdef PLAT_HOST
+static int texts_fit(void)               /* every value of every parameter in its cell, every help in its lines */
+{
+    uint32_t id;
+    int32_t v;
+    int bad = 0;
+    char t[24];
+    scene_t s = cur;
+    for (id = 0; id < P_N; id++) {
+        if (id != P_PICK && id != P_ENGINES && text_w(&FONT_T, PARAM[id].name) > 54) printf("  %s is too wide\n", PARAM[id].name), bad++;
+        cv_begin(240, 38, C_BLACK);
+        if (wrap(6, 1, 228, &FONT_XS, 14, 9, PARAM[id].help, C_WHITE) > 2u) printf("  %s: help too long\n", PARAM[id].name), bad++;
+        for (v = PARAM[id].min; v <= PARAM[id].max; v++) {
+            s.p[id] = (uint8_t)v;
+            pl_param_text(&s, id, t);
+            if (strlen(t) > 11u || (id != P_ENGINES && text_w(&FONT_T, t) > 54)) printf("  %s \"%s\" is too wide\n", PARAM[id].name, t), bad++;
+            if (id != P_ENGINES && text_w(&FONT_L, t) > 228) printf("  %s \"%s\" is too wide in large\n", PARAM[id].name, t), bad++;
+        }
+        s = cur;
+    }
+    return bad;
+}
+int app_expect(const char *what, int *got)
+{
+    uint32_t i;
+    if (!strncmp(what, "p_", 2)) {       /* p_N: a parameter, as the engine has it */
+        i = (uint32_t)atoi(what + 2);
+        if (i >= P_N) return 0;
+        *got = eng.s.p[i];
+        return 1;
+    }
+    if (!strcmp(what, "slot")) *got = set.slot;
+    else if (!strcmp(what, "page")) *got = ui.page;
+    else if (!strcmp(what, "notes")) *got = (int)pl_gated(&eng);
+    else if (!strcmp(what, "hits")) *got = (int)eng.hits;
+    else if (!strcmp(what, "latch")) *got = ui.latch;
+    else if (!strcmp(what, "edited")) *got = edited();
+    else if (!strcmp(what, "compare")) *got = ui.compare;
+    else if (!strcmp(what, "saving")) *got = ui.saving;
+    else if (!strcmp(what, "waiting")) *got = sv.want != 0;
+    else if (!strcmp(what, "saves")) *got = (int)sv.done;
+    else if (!strcmp(what, "quiet")) *got = pl_quiet(&eng);
+    else if (!strcmp(what, "zoom")) *got = ui.zoom;
+    else if (!strcmp(what, "big")) *got = plat_ms() < ui.big_until;
+    else if (!strcmp(what, "theme")) *got = set.theme;
+    else if (!strcmp(what, "large")) *got = set.large;
+    else if (!strcmp(what, "octave")) *got = set.octave;
+    else if (!strcmp(what, "wave")) *got = ui.wave;
+    else if (!strcmp(what, "waves")) for (*got = 0, i = 0; i < PL_WAVES; i++) *got += eng.s.waves[i >> 3] >> (i & 7u) & 1u;
+    else if (!strcmp(what, "press")) *got = (int)(eng.press * 100.0f);
+    else if (!strcmp(what, "two_cores")) *got = two_cores;
+    else if (!strcmp(what, "texts_too_wide")) *got = texts_fit();
+    else if (!strcmp(what, "colors_too_close")) *got = theme_fails();
+    else if (!strcmp(what, "overload")) { app_overload(); *got = 1; }
+    else return 0;
+    return 1;
+}
+#endif

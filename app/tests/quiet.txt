@@ -1,0 +1,62 @@
+# the flash is never written while there is anything to hear, a key is down or the panel is in use
+wait 700
+turn PRESET 5
+wait 60
+expect slot 5
+key 7 down 100 0
+wait 200
+tap SAVE
+wait 40
+expect saving 1
+tap SAVE
+wait 40
+expect saving 0
+expect slot 16
+expect edited 0
+expect waiting 1
+wait 3000
+expect waiting 1
+expect store_tries 0
+# let go: the echo and the room still ring
+key 7 up
+wait 900
+expect quiet 0
+expect store_tries 0
+wait 12000
+expect quiet 1
+expect waiting 0
+expect saves 2
+expect store_writes 2
+# no write without a reason
+wait 5000
+expect store_writes 2
+# really there after a power-off, with everything in it
+reboot
+wait 700
+expect slot 16
+expect p_4 1
+expect p_8 127
+expect p_28 5
+# the latch holds a write off, as a key does
+tap PLAY
+key 7 down 100 0
+wait 50
+key 7 up
+tap OCT+
+wait 3000
+expect waiting 1
+tap PLAY
+wait 12000
+expect waiting 0
+expect octave 1
+# a write that fails is tried again, not lost
+flash_fail 1
+tap OCT-
+wait 3000
+expect waiting 1
+flash_fail 0
+wait 9000
+expect waiting 0
+reboot
+wait 700
+expect octave 0

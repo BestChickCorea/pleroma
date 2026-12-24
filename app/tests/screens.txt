@@ -1,0 +1,106 @@
+# the guide's pictures (docs/img), and every page drawn once
+wait 700
+expect texts_too_wide 0
+expect colors_too_close 0
+key 0 down 100 0
+key 7 down 100 0
+key 14 down 100 0
+wait 1500
+shot screen-map.png
+turn K1 6
+wait 60
+shot screen-big.png
+turn SELECT 1
+wait 2500
+tap LFO
+wait 1200
+shot screen-move.png
+tap ENV
+wait 300
+shot screen-grain.png
+turn PRESET 6
+wait 600
+tap ARP
+wait 200
+shot screen-rhythm.png
+tap ARP
+wait 200
+shot screen-pattern.png
+tap SEQ
+wait 100
+shot screen-notes.png
+tap FX
+wait 300
+shot screen-fx.png
+tap EDIT
+wait 100
+shot screen-engines.png
+tap EDIT
+turn K2 4
+turn K1 3
+turn K4 -1
+turn K3 1
+wait 100
+shot screen-waves.png
+tap GLO
+wait 100
+shot screen-settings.png
+tap SAVE
+wait 100
+shot screen-save.png
+tap HOME
+press GLO
+wait 500
+shot screen-zoom.png
+release GLO
+wait 60
+expect page 0
+tap GLO
+wait 50
+turn K1 1
+wait 50
+tap HOME
+wait 300
+shot theme-1.png
+tap GLO
+wait 50
+turn K1 1
+wait 50
+tap HOME
+wait 300
+shot theme-2.png
+tap GLO
+wait 50
+turn K1 1
+wait 50
+tap HOME
+wait 300
+shot theme-3.png
+tap GLO
+wait 50
+turn K1 1
+wait 50
+tap HOME
+wait 300
+shot theme-4.png
+tap GLO
+wait 50
+turn K1 1
+wait 50
+tap HOME
+wait 300
+shot theme-5.png
+tap GLO
+wait 50
+turn K1 1
+wait 50
+tap HOME
+wait 300
+shot theme-6.png
+tap GLO
+wait 50
+turn K1 1
+wait 50
+tap HOME
+wait 300
+shot theme-7.png

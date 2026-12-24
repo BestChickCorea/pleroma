@@ -1,0 +1,204 @@
+# the panel, driven end to end
+wait 700
+expect page 0
+expect two_cores 1
+expect texts_too_wide 0
+expect colors_too_close 0
+# a note: grains come, the reader and MIDI out hear it, and it ends
+key 7 down 100 0
+wait 1000
+expect notes 1
+expect hits >6
+expect midi_out 1
+key 7 up
+wait 100
+expect notes 0
+# five keys: four notes
+key 0 down 100 0
+key 3 down 100 0
+key 5 down 100 0
+key 8 down 100 0
+key 11 down 100 0
+wait 60
+expect notes 4
+key 0 up
+key 3 up
+key 5 up
+key 8 up
+key 11 up
+wait 60
+expect notes 0
+# knobs: slowly one at a time, large for a while, then small
+expect p_0 120
+turn K1 1
+wait 300
+expect p_0 121
+expect big 1
+expect edited 1
+wait 1600
+expect big 0
+turn ALGO 2
+wait 40
+expect p_4 2
+turn SELECT 1
+wait 40
+expect p_5 1
+# compare: as saved, and your edit back
+press SEL
+tap FX
+release SEL
+wait 40
+expect compare 1
+expect p_0 120
+press SEL
+tap FX
+release SEL
+wait 40
+expect compare 0
+expect p_0 121
+# the pages
+tap ENV
+expect page 1
+tap LFO
+expect page 2
+tap ARP
+expect page 3
+tap ARP
+expect page 4
+tap SEQ
+expect page 5
+tap FX
+expect page 6
+tap EDIT
+expect page 7
+# engines: off and on, never the last
+turn K2 -1
+wait 30
+expect p_28 30
+turn K1 1
+turn K2 -1
+turn K1 1
+turn K2 -1
+turn K1 1
+turn K2 -1
+turn K1 1
+turn K2 -1
+wait 30
+expect p_28 16
+# waves: a family dark, one lit, never none
+tap EDIT
+expect page 8
+expect waves 128
+turn K4 -1
+wait 30
+expect waves 120
+turn K3 1
+wait 30
+expect waves 121
+turn K1 1
+turn K2 1
+wait 30
+expect wave 9
+# hits never pass the steps
+tap ARP
+tap ARP
+turn K1 -1
+wait 300
+turn K1 -1
+wait 300
+tap HOME
+expect page 0
+# GLO: a tap is the settings, held it is large print, a knob turned meanwhile still works
+press GLO
+wait 500
+expect zoom 1
+turn K2 1
+wait 60
+expect p_1 91
+release GLO
+wait 40
+expect zoom 0
+expect page 0
+tap GLO
+wait 40
+expect page 9
+turn SELECT 1
+turn K1 1
+wait 40
+expect large 1
+turn K1 -1
+wait 40
+expect large 0
+tap HOME
+# the latch: a chord stays, another takes its place, and the latch off ends it
+tap PLAY
+wait 40
+expect latch 1
+key 4 down 100 0
+key 9 down 100 0
+wait 100
+key 4 up
+key 9 up
+wait 500
+expect notes 2
+key 12 down 100 0
+wait 60
+key 12 up
+wait 60
+expect notes 1
+tap PLAY
+wait 60
+expect notes 0
+# pressure widens the scatter, and lets go of it
+key 7 down 90 100
+wait 700
+expect press >60
+key 7 up
+wait 1200
+expect press 0
+# silence: SEL + PLAY
+tap PLAY
+key 7 down 100 0
+wait 60
+key 7 up
+wait 60
+expect notes 1
+press SEL
+tap PLAY
+release SEL
+wait 60
+expect notes 0
+expect latch 0
+# scenes, and the other bank
+turn PRESET 3
+wait 40
+expect slot 3
+expect edited 0
+press SEL
+turn PRESET 1
+wait 40
+release SEL
+expect slot 19
+# MIDI in plays, its clock leads, all notes off stops it
+turn PRESET -30
+wait 40
+expect slot 0
+midi 90 3C 64
+wait 200
+expect notes 1
+midi B0 7B 00
+wait 40
+expect notes 0
+# overload sheds a note, and they all come back
+key 0 down 100 0
+key 3 down 100 0
+key 5 down 100 0
+key 8 down 100 0
+wait 60
+expect overload 1
+wait 20
+expect notes 3
+key 0 up
+key 3 up
+key 5 up
+key 8 up

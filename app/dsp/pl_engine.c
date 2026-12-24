@@ -1,0 +1,991 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+/* Pleroma: clocks, the four ways to pick a grain, the five engines, the effects. Who runs what: pl_engine.h. */
+#include <stdint.h>
+/* fastmath's helpers are static inline, not always_inline: one the compiler keeps out of line lands in flash, which the
+ * voices (RAM code) can't call. Here they are always_inline (Ohmblobs found this). */
+#define inline inline __attribute__((always_inline))
+#include "fastmath.h"
+#undef inline
+#include "pl_engine.h"
+#include "wave_data.h"
+#ifndef PL_NO_CORPUS
+#include "corpus_data.h"
+#else
+static const micro_patch_t corpus[PL_CORPUS];           /* (tools/generate_corpus.py makes it, with this same code) */
+#endif
+
+#ifdef __PI32V2__
+#define RAM_CODE __attribute__((section(".app_ram"), noinline))
+static inline __attribute__((always_inline)) void *far_ptr(void *f) { void *volatile h = f; return h; }
+#define FAR(f) ((__typeof__(&(f)))far_ptr((void *)&(f)))
+#else
+#define RAM_CODE __attribute__((noinline))
+#define FAR(f) (&(f))
+#endif
+#define INL static inline __attribute__((always_inline))
+#define STEP_S ((float)PL_STEP / PL_SR)
+#define TURNS 0.15915494f                /* radians to turns */
+#define NONE (-1)
+
+static const float RATIO[14] = {.5f, 1, 1, 2, 2, 3, 4, 5, 7, 1.41f, 2.76f, 3.5f, 5.4f, 8.93f};
+
+INL uint32_t rnd(uint32_t *s) { uint32_t x = *s; x ^= x << 13; x ^= x >> 17; x ^= x << 5; return *s = x; }
+INL float bip(uint32_t x) { return (float)(int32_t)x * (1.0f / 2147483648.0f); }
+INL float uni(uint32_t *s) { return (float)(int32_t)(rnd(s) >> 8) * (1.0f / 16777216.0f); }
+INL uint32_t inc_of(float hz) { return (uint32_t)(int32_t)(hz * (2147483648.0f / PL_SR)) << 1; }
+INL uint32_t turn(float x) { return (uint32_t)(int32_t)(x * 16777216.0f) << 8; }     /* turns to phase; +-128 turns */
+INL float look(const float *t, uint32_t p)               /* a 512-point table */
+{
+    const float f = (float)(int32_t)(p << 9 >> 8) * (1.0f / 16777216.0f), a = t[p >> 23];
+    return a + (t[(p >> 23) + 1u] - a) * f;
+}
+INL float look8(const float *t, uint32_t p)              /* a 256-point one */
+{
+    const float f = (float)(int32_t)(p << 8 >> 8) * (1.0f / 16777216.0f), a = t[p >> 24];
+    return a + (t[(p >> 24) + 1u] - a) * f;
+}
+INL float fold1(float x)                                 /* a triangle fold: x itself up to +-1 */
+{
+    x = x * 0.25f + 0.25f;
+    x -= fm_floorf(x);
+    return x < 0.5f ? 4.0f * x - 1.0f : 3.0f - 4.0f * x;
+}
+INL float soft(float x)                                  /* a cubic clip: slope 1 at 0, +-1 from +-1.5 on. No divide */
+{
+    x = x < -1.5f ? -1.5f : x > 1.5f ? 1.5f : x;
+    return x - x * x * x * (4.0f / 27.0f);
+}
+
+const int8_t *pl_wave_pic(uint32_t w) { return WAVE_DATA[w % PL_WAVES][1]; }
+const char *pl_wave_family(uint32_t f) { return WAVE_FAMILY[f & 15u]; }
+
+/* ------------------------------------------------------------------ start --- */
+void pl_waves_changed(pl_t *e)
+{
+    uint32_t i, k;
+    for (i = 0; i < PL_WAVES; i++) {
+        uint32_t best = i, bd = 1000u;
+        for (k = 0; k < PL_WAVES; k++)
+            if (e->s.waves[k >> 3] >> (k & 7u) & 1u) {
+                const int32_t d = (int32_t)WAVE_BRIGHT[k] - (int32_t)WAVE_BRIGHT[i];
+                const uint32_t a = (uint32_t)(d < 0 ? -d : d);
+                if (a < bd)
+                    bd = a, best = k;
+            }
+        e->wmap[i] = (uint8_t)best;
+    }
+}
+static cell_t deal(pl_t *e)
+{
+    const float a = uni(&e->rng), q = fm_sqrtf(uni(&e->rng));
+    cell_t c;
+    c.dx = (int8_t)(q * fm_sin_turns(a) * 127.0f);
+    c.dy = (int8_t)(q * fm_sin_turns(a < 0.75f ? a + 0.25f : a - 0.75f) * 127.0f);
+    c.up = (uint8_t)(rnd(&e->rng) >> 24);
+    return c;
+}
+void pl_init(pl_t *e, pl_mem_t *m)
+{
+    static const float WIDTH[4] = {5.0f, 14.0f, 32.0f, 62.0f};
+    uint8_t *b = (uint8_t *)e;
+    uint32_t i, k;
+    for (i = 0; i < sizeof *e; i++)
+        b[i] = 0;
+    b = (uint8_t *)m;
+    for (i = 0; i < sizeof *m; i++)
+        b[i] = 0;
+    e->mem = m;
+    for (i = 0; i <= 512u; i++)
+        m->sine[i] = fm_sin_turns((float)(i & 511u) * (1.0f / 512.0f));
+    for (k = 0; k < 4u; k++) {
+        float mean = 0.0f;
+        for (i = 0; i <= 256u; i++) {
+            m->pulse[k][i] = fm_expf(WIDTH[k] * (fm_sin_turns((float)((i + 64u) & 255u) * (1.0f / 256.0f)) - 1.0f));
+            mean += i < 256u ? m->pulse[k][i] : 0.0f;
+        }
+        for (i = 0; i <= 256u; i++)
+            m->pulse[k][i] -= mean * (1.0f / 256.0f);
+    }
+    for (i = 0; i < PL_CORPUS; i++)
+        e->c[i] = corpus[i];
+    for (i = 0; i < PL_VOICES; i++)
+        e->v[i].rng = 0x9E3779B9u * (i + 1u), e->v[i].buf = (uint8_t)i, e->v[i].fade_at = 255u;
+    for (i = 0; i < PL_NOTES; i++)
+        e->n[i].note = -1, e->n[i].last = NONE;
+    e->rng = 0x2545F491u;
+    e->last = NONE;
+    e->cap = PL_NOTES;
+    e->press = e->tune = 0.0f;
+    e->sm_ratio = 1.0f, e->sm_cut = 3000.0f;
+    pl_scene_factory(0, &e->s);
+    e->cx = (float)e->s.p[P_X], e->cy = (float)e->s.p[P_Y];
+    e->bpm = (float)e->s.p[P_TEMPO];
+    for (i = 0; i < PL_LOOP; i++)
+        e->loop[i] = deal(e);
+    pl_waves_changed(e);
+    e->silent = (uint32_t)PL_SR;
+}
+void pl_post_scene(pl_t *e, const scene_t *s)
+{
+    e->pending_set = 0;
+    e->pending = *s;
+    e->pending_set = 1;
+}
+void pl_post_note(pl_t *e, uint32_t note, uint32_t vel)
+{
+    const uint32_t w = e->q_w;
+    if (w - e->q_r >= sizeof e->q_note)
+        return;
+    e->q_note[w % sizeof e->q_note] = (uint8_t)(note & 127u);
+    e->q_vel[w % sizeof e->q_note] = (uint8_t)(vel & 127u);
+    e->q_w = w + 1u;
+}
+uint32_t pl_gated(const pl_t *e)
+{
+    uint32_t i, n = 0;
+    for (i = 0; i < PL_NOTES; i++)
+        n += e->n[i].gate;
+    return n;
+}
+int pl_quiet(const pl_t *e) { return e->silent > (uint32_t)(PL_SR * 0.6f) && e->q_r == e->q_w && !pl_gated(e); }
+
+/* ------------------------------------------------------- rhythm and pitch --- */
+float pl_free_rate(uint32_t v) { return 5.0f * fm_exp2f((float)v * (4.0f / 127.0f)); }
+float pl_rate(const scene_t *s, float bpm)
+{
+    static const float A_BEAT[9] = {1, 1.5f, 2, 3, 4, 6, 8, 12, 16};
+    if (s->p[P_RHYTHM] == RHY_FREE)
+        return pl_free_rate(s->p[P_RATE]);
+    return bpm * (1.0f / 60.0f) * A_BEAT[s->p[P_DIV] % 9u];
+}
+int pl_euclid(uint32_t step, uint32_t steps, uint32_t hits, uint32_t rotate)     /* Bjorklund's spacing, by remainders */
+{
+    if (hits >= steps)
+        return 1;
+    return (step + rotate) % steps * hits % steps < hits;
+}
+uint32_t pl_quantize(const scene_t *s, uint32_t note)    /* to the scale: the nearest, a tie down */
+{
+    const uint32_t m = SCALES[s->p[P_SCALE] % PL_SCALES].notes, key = s->p[P_KEY];
+    int32_t d;
+    for (d = 0; d < 12; d++) {
+        const int32_t lo = (int32_t)note - d, hi = (int32_t)note + d;
+        if (lo >= 0 && m >> (((uint32_t)lo + 144u - key) % 12u) & 1u)
+            return (uint32_t)lo;
+        if (hi <= 127 && m >> (((uint32_t)hi + 144u - key) % 12u) & 1u)
+            return (uint32_t)hi;
+    }
+    return note;
+}
+static uint32_t grain_note(const pl_t *e, uint32_t note, uint32_t up)            /* up: 0 .. 255, how far into the spread */
+{
+    static const uint8_t OPEN[5] = {0, 7, 12, 19, 24};                           /* no scale: fifths and octaves */
+    const scene_t *s = &e->s;
+    int32_t n = (int32_t)note + (int32_t)s->p[P_SHIFT] - 24;
+    const uint32_t range = s->p[P_SPREAD];
+    if (range) {
+        uint32_t add = up * (range + 1u) >> 8;
+        if (!s->p[P_SCALE]) {
+            uint32_t k = 4;
+            while (k && OPEN[k] > add)
+                k--;
+            add = OPEN[k];
+        }
+        n += (int32_t)add;
+    }
+    while (n > 108) n -= 12;
+    while (n < 12) n += 12;
+    return s->p[P_SCALE] ? pl_quantize(s, (uint32_t)n) : (uint32_t)n;
+}
+static float note_hz(const pl_t *e, uint32_t n) { return 440.0f * fm_exp2f(((float)n + e->tune - 69.0f) * (1.0f / 12.0f)); }
+
+/* -------------------------------------------------------- choosing a grain --- */
+typedef struct { int16_t i; uint8_t up; } pick_t;
+static uint32_t gap(uint8_t a, uint8_t b) { return a > b ? (uint32_t)a - b : (uint32_t)b - a; }
+static int recently(const int16_t *r, uint32_t i)
+{
+    uint32_t k;
+    for (k = 0; k < 6u; k++)
+        if (r[k] == (int16_t)i)
+            return 1;
+    return 0;
+}
+static pick_t choose(pl_t *e, int16_t *last, int16_t *recent, uint8_t *nrec, uint32_t step)
+{
+    const uint32_t mode = e->s.p[P_PICK], eng = e->s.p[P_ENGINES];
+    const float wide = fm_minf(180.0f, (float)e->s.p[P_SCATTER] + e->press * (float)e->s.p[P_PRESS]), r2 = wide * wide, per = 1.0f / (r2 + 1.0f);
+    float x = e->cx, y = e->cy, nd = 1e9f, best = 1e9f, sum = 0.0f;
+    const micro_patch_t *L = *last >= 0 ? &e->c[*last] : 0;
+    int32_t near = NONE, got = NONE;
+    uint32_t i;
+    pick_t out = {NONE, 0};
+    if (mode == PICK_LOOP) {
+        cell_t *c = &e->loop[step % PL_LOOP];
+        if ((rnd(&e->rng) >> 16) * 100u < (uint32_t)e->s.p[P_CHANGE] << 16)
+            *c = deal(e);
+        x += (float)c->dx * (1.0f / 127.0f) * wide;
+        y += (float)c->dy * (1.0f / 127.0f) * wide;
+        out.up = c->up;
+    } else {
+        out.up = (uint8_t)(rnd(&e->rng) >> 24);
+    }
+    for (i = 0; i < PL_CORPUS; i++) {
+        const micro_patch_t *p = &e->c[i];
+        const float dx = (float)p->x - x, dy = (float)p->y - y, d = dx * dx + dy * dy;
+        if (!(eng >> p->engine & 1u))
+            continue;
+        if (d < nd)
+            nd = d, near = (int32_t)i;
+        if (mode == PICK_LOOP || d > r2 || (int16_t)i == *last)
+            continue;
+        if (mode == PICK_CHAIN) {                        /* close to the cursor, like the last one, and not one of the last six */
+            float q = 0.8f * d * per + 0.15f * uni(&e->rng);
+            if (recently(recent, i))
+                q += 1.5f;
+            if (L)
+                q += (p->engine != L->engine ? 0.5f : 0.0f)
+                     + (float)(gap(p->a, L->a) + gap(p->b, L->b) + gap(p->c, L->c) + gap(p->d, L->d)) * (0.5f / 255.0f);
+            if (q < best)
+                best = q, got = (int32_t)i;
+        } else {                                         /* any in the circle, the middle likelier: one pass, no list */
+            float w = 1.0f - d * per;
+            w *= w;
+            sum += w;
+            if (uni(&e->rng) * sum < w)
+                got = (int32_t)i;
+        }
+    }
+    out.i = (int16_t)(got >= 0 ? got : near);
+    if (out.i >= 0) {
+        *last = out.i;
+        recent[*nrec % 6u] = out.i;
+        *nrec = (uint8_t)((*nrec + 1u) % 6u);
+        e->hit[e->hits % PL_HITS] = (uint8_t)out.i;
+        e->hits++;
+    }
+    return out;
+}
+
+/* --------------------------------------------------------- a grain begins --- */
+static const float VOWEL[5][3] = {{730, 1090, 2440}, {530, 1840, 2480}, {290, 2250, 3000}, {570, 840, 2410}, {310, 870, 2240}};
+static float cut_hz(uint32_t c) { return 350.0f * fm_exp2f((float)c * (5.4919f / 255.0f)); }
+static float decay_s(uint32_t d) { return 0.03f * fm_exp2f((float)d * (5.1293f / 255.0f)); }
+
+static void start(pl_t *e, voice_t *v, const micro_patch_t *p, float hz, float len, float stretch, float gain, float pan, uint32_t step)
+{
+    const float a = (float)p->a * (1.0f / 255.0f), b = (float)p->b * (1.0f / 255.0f), c = (float)p->c * (1.0f / 255.0f), d = (float)p->d * (1.0f / 255.0f);
+    pl_mem_t *m = e->mem;
+    float dec = decay_s(p->decay);
+    uint32_t i;
+    dec *= fm_exp2f(stretch * fm_log2f(fm_maxf(1.0f, len * 5.0f / dec)));       /* towards five times the grain: nearly level */
+    v->on = 1;
+    v->engine = p->engine;
+    v->from = (uint8_t)step;
+    v->fade_at = 255u;
+    v->ph = v->ph2 = v->n = 0;
+    v->hz = hz;
+    v->drop = (float)p->drop;
+    v->env = v->fade = 1.0f;
+    v->env_k = fm_expf(-4.6f * STEP_S / dec);
+    v->gain = gain * (float)p->level * (1.0f / 28.0f);
+    v->amp = 0.0f;
+    v->pl = 0.7071f - 0.5f * pan - 0.2071f * pan * pan;
+    v->pr = 0.7071f + 0.5f * pan - 0.2071f * pan * pan;
+    v->lp = v->z1 = v->z2 = 0.0f;
+    v->lp_k = 1.0f - fm_expf(-6.2831853f / PL_SR * fm_minf(cut_hz(p->cutoff) * fm_sqrtf(hz * (1.0f / 261.63f)), 0.45f * PL_SR));
+    for (i = 0; i < 6u; i++)
+        v->s[i] = 0.0f;
+    switch (p->engine) {
+    case ENG_FM: {
+        v->ratio = RATIO[p->pick % 14u];
+        v->fb = 0.45f * c * c;
+        v->idx_to = fm_minf(8.0f * b * b, fm_maxf(0.0f, (0.5f * PL_SR - hz) / (hz * v->ratio) - 2.6f));     /* the index guard */
+        v->idx = v->idx_to * TURNS;
+        v->fold = d > 0.4f ? (d - 0.4f) * (1.0f / 0.6f) * fm_minf(1.0f, 700.0f / hz) : 0.0f;
+        break;
+    }
+    case ENG_WAVE: {
+        const int8_t *w0, *w1;
+        const uint32_t second = e->wmap[(p->pick + 1u + p->a / 3u) % PL_WAVES];
+        uint32_t mip = 0;
+        while (mip < 4u && (float)(64u >> mip) * hz > 0.45f * PL_SR)
+            mip++;
+        w0 = WAVE_DATA[e->wmap[p->pick % PL_WAVES]][mip];
+        w1 = WAVE_DATA[second][mip];
+        for (i = 0; i < 256u; i++) {
+            m->wa[v->buf][i] = (float)w0[i] * (1.0f / 76.0f);
+            m->wb[v->buf][i] = (float)w1[i] * (1.0f / 76.0f);
+        }
+        m->wa[v->buf][256] = m->wa[v->buf][0];
+        m->wb[v->buf][256] = m->wb[v->buf][0];
+        v->det = c < 0.25f ? 1.0f : c < 0.7f ? 1.0f + (c - 0.25f) * 0.03f : c < 0.85f ? 1.5f : 2.0f;
+        v->mix_lo = 0.3f * d;
+        v->mix = 0.0f;
+        break;
+    }
+    case ENG_PLUCK: {
+        const float D = fm_clampf(PL_SR / hz - (0.05f + 0.45f * c), 4.0f, (float)PL_PLUCK - 1.0f), o = 0.08f + 0.9f * a * a, og = 1.0f / fm_sqrtf(o);
+        float *s = m->string[v->buf], l = 0.0f;
+        const uint32_t n = (uint32_t)(int32_t)D;
+        uint32_t at = (uint32_t)(int32_t)((float)(int32_t)n * (0.08f + 0.4f * b));
+        v->damp = 0.05f + 0.45f * c;
+        v->len = n + 1u;
+        v->frac = D - (float)(int32_t)n;
+        v->w = 0;
+        v->loss = fm_expf(-4.6f / (dec * 1.5f * hz));
+        v->flip = d > 0.72f ? (d - 0.72f) * 1.7f : 0.0f;
+        for (i = 0; i < v->len; i++)
+            l += o * (bip(rnd(&v->rng)) - l), s[i] = l * og;
+        if (!at)
+            at = 1u;
+        for (i = v->len; i-- > at;)                      /* where it is plucked: a comb */
+            s[i] -= 0.8f * s[i - at];
+        v->drop = 0.0f;
+        break;
+    }
+    case ENG_NOISE: {
+        static const float M[8] = {1, 1, 2, 3, 4, 6, 8, 1.5f};
+        const float fc = fm_minf(hz * M[p->a >> 5], 0.42f * PL_SR), f2 = fm_minf(fc * (1.5f + 1.4f * d), 0.44f * PL_SR),
+                    r = fm_clampf(0.9f + 0.0995f * fm_sqrtf(b), 0.8f, 0.9992f);
+        v->k[0] = 2.0f * r * fm_cosf(6.2831853f / PL_SR * fc);
+        v->k[1] = 2.0f * r * fm_cosf(6.2831853f / PL_SR * f2);
+        v->k[2] = r * r;
+        v->k[3] = fm_sqrtf(1.0f - r);
+        v->breath = d;
+        v->hold_n = 1u + (uint32_t)(int32_t)(c * c * 40.0f);
+        v->hold_at = 0;
+        v->hold = 0.0f;
+        break;
+    }
+    default: {
+        const uint32_t from = p->a * 5u >> 8, to = p->b * 5u >> 8;
+        const float size = (0.8f + 0.5f * d) * (6.2831853f / PL_SR);
+        for (i = 0; i < 3u; i++)
+            v->f0[i] = fm_minf(VOWEL[from][i] * size, 0.9f), v->f1[i] = fm_minf(VOWEL[to][i] * size, 0.9f);
+        v->pulse = m->pulse[3u - (p->c >> 6)];
+        v->breath = d * 0.5f;
+        break;
+    }
+    }
+}
+static void fade_out(voice_t *v, uint32_t step, float steps)
+{
+    if (v->on && v->fade_at == 255u && v->fade_d <= 0.0f)
+        v->fade_at = (uint8_t)step, v->fade_d = 1.0f / (steps * (float)PL_STEP);
+}
+/* one note's next grain. If its slot is still fading out (a rhythm step just after a new key), it waits a step or two */
+static void fire(pl_t *e, note_t *n, pick_t p, uint32_t step, float accent)
+{
+    voice_t *in = &e->v[(uint32_t)(n - e->n) * 2u + (n->cur ^ 1u)], *out = &e->v[(uint32_t)(n - e->n) * 2u + n->cur];
+    const float r = pl_rate(&e->s, e->bpm), pan = 0.55f * bip(rnd(&e->rng));
+    if (p.i < 0)
+        return;
+    if (in->on) {
+        n->pend = 1, n->pend_i = p.i, n->pend_st = p.up, n->pend_acc = (uint8_t)(accent * 255.0f);
+        return;
+    }
+    n->pend = 0;
+    fade_out(out, step, (float)PL_FADE_STEPS);
+    n->cur ^= 1u;
+    in->fade_d = 0.0f;
+    start(e, in, &e->c[p.i], note_hz(e, grain_note(e, (uint32_t)n->note, p.up)), 1.0f / r, (float)e->s.p[P_STRETCH] * (1.0f / 127.0f), accent, pan, step);
+}
+
+/* ------------------------------------------------------------------ notes --- */
+static void release(pl_t *e, note_t *n)
+{
+    const uint32_t i = (uint32_t)(n - e->n);
+    n->gate = n->held = n->pend = 0;
+    n->note = -1;
+    fade_out(&e->v[i * 2u], 0, 110.0f);                  /* 80 ms */
+    fade_out(&e->v[i * 2u + 1u], 0, 110.0f);
+    fade_out(&e->v[PL_GRAINV + i], 0, 110.0f);
+}
+void pl_note_on(pl_t *e, uint32_t note)
+{
+    note_t *n = 0;
+    uint32_t i, first = !pl_gated(e), held = 0;
+    for (i = 0; i < PL_NOTES; i++)
+        held += e->n[i].held;
+    if (e->latch && !held && !first) {                   /* latched: the first key after letting go starts a new chord */
+        for (i = 0; i < PL_NOTES; i++)
+            if (e->n[i].gate)
+                release(e, &e->n[i]);
+        first = 1;
+    }
+    for (i = 0; i < PL_NOTES; i++)
+        if (e->n[i].gate && e->n[i].note == (int8_t)note) {
+            e->n[i].held = 1;
+            return;
+        }
+    for (i = 0; i < e->cap && !n; i++)
+        if (!e->n[i].gate)
+            n = &e->n[i];
+    for (i = 0; i < e->cap && (!n || n->gate); i++)      /* the oldest gives way */
+        if (!n || (n->gate && (int32_t)(e->n[i].age - n->age) < 0))
+            n = &e->n[i];
+    if (n->gate)
+        release(e, n);
+    n->note = (int8_t)note;
+    n->gate = n->held = 1;
+    n->pend = 0;
+    n->age = ++e->clock;
+    n->clk = 1.0f;
+    n->step = 0;
+    n->last = NONE;
+    if (first && (e->s.p[P_RHYTHM] == RHY_FREE || e->frames - e->ck_last > (uint32_t)PL_SR))
+        e->clk = 1.0f, e->step = 0;                      /* it speaks at once (a MIDI clock keeps its own time) */
+    else if (!e->s.p[P_CLOCKS] && e->s.p[P_RHYTHM] == RHY_FREE && e->last >= 0 && e->s.p[P_PICK] != PICK_SMOOTH) {
+        const pick_t p = {e->last, 0};
+        fire(e, n, p, 0, 1.0f);
+    }
+}
+void pl_note_off(pl_t *e, uint32_t note)
+{
+    uint32_t i;
+    for (i = 0; i < PL_NOTES; i++)
+        if (e->n[i].gate && e->n[i].note == (int8_t)note) {
+            e->n[i].held = 0;
+            if (!e->latch)
+                release(e, &e->n[i]);
+        }
+}
+void pl_all_off(pl_t *e)
+{
+    uint32_t i;
+    for (i = 0; i < PL_NOTES; i++)
+        if (e->n[i].gate)
+            release(e, &e->n[i]);
+}
+void pl_midi_clock(pl_t *e, uint32_t st)
+{
+    if (st == 0xFAu) {
+        e->ck_n = 0;
+        e->step = 0;
+        e->clk = 1.0f;
+    } else if (st == 0xF8u) {
+        if (e->frames - e->ck_last > (uint32_t)PL_SR)
+            e->ck_n = 0;
+        if (e->ck_n % 24u == 0u) {                       /* a beat: how long the last one took */
+            const float was = (float)(int32_t)(e->frames - e->ck_at);
+            if (e->ck_n && was > 0.2f * PL_SR && was < 2.0f * PL_SR)
+                e->bpm = 60.0f * PL_SR / was;
+            e->ck_at = e->frames;
+        }
+        e->ck_n++;
+        e->ck_last = e->frames;
+    }
+}
+
+/* --------------------------------------------------------- a control step --- */
+static void move(pl_t *e)
+{
+    const float speed = (float)e->s.p[P_SPEED] * (1.0f / 127.0f), size = (float)e->s.p[P_SIZE];
+    float x = (float)e->s.p[P_X], y = (float)e->s.p[P_Y];
+    if (e->s.p[P_MOVE] == MOVE_ORBIT) {
+        e->an += STEP_S * (0.02f + 1.6f * speed * speed);
+        if (e->an >= 1.0f)
+            e->an -= 1.0f;
+        x += size * fm_sin_turns(e->an < 0.75f ? e->an + 0.25f : e->an - 0.75f);
+        y += size * fm_sin_turns(e->an);
+    } else if (e->s.p[P_MOVE] == MOVE_WANDER) {          /* on its way to somewhere in the circle; near it, somewhere else */
+        const float dx = e->tx - e->wx, dy = e->ty - e->wy, k = STEP_S * (0.15f + 6.0f * speed * speed);
+        if (dx * dx + dy * dy < 0.02f) {
+            const cell_t c = deal(e);
+            e->tx = (float)c.dx * (1.0f / 127.0f), e->ty = (float)c.dy * (1.0f / 127.0f);
+        }
+        e->wx += dx * k, e->wy += dy * k;
+        x += size * e->wx, y += size * e->wy;
+    }
+    x = fm_clampf(x, 0.0f, 255.0f), y = fm_clampf(y, 0.0f, 255.0f);
+    e->cx += (x - e->cx) * 0.06f;                        /* 12 ms: a knob's click is no jump */
+    e->cy += (y - e->cy) * 0.06f;
+}
+/* one clock, forward a step. 1: a grain is due, and *at says which step of the pattern */
+static int tick(pl_t *e, float *clk, uint32_t *step, float rate, uint32_t *at)
+{
+    const float late = e->s.p[P_RHYTHM] != RHY_FREE && *step & 1u ? 1.0f + (float)e->s.p[P_SWING] * 0.005f : 1.0f;
+    *clk += rate * STEP_S;
+    if (*clk < late)
+        return 0;
+    *clk -= 1.0f;                                        /* (what is over is kept, swing's lateness too: the tempo is true) */
+    if (*clk >= 1.0f)
+        *clk = 0.0f;
+    *at = *step;
+    *step = (*step + 1u) % 720720u;                      /* (every length from 1 to 16 fits in it) */
+    return 1;
+}
+static int sounds(const pl_t *e, uint32_t at, uint32_t turned, float *accent)
+{
+    const uint8_t *p = e->s.p;
+    const float down = 1.0f - 0.65f * (float)p[P_ACCENT] * 0.01f;
+    *accent = 1.0f;
+    if (p[P_RHYTHM] == RHY_EUCLID) {
+        *accent = at % p[P_STEPS] == 0u ? 1.0f : down;
+        return pl_euclid(at, p[P_STEPS], p[P_HITS], p[P_ROTATE] + turned);
+    }
+    if (p[P_RHYTHM] == RHY_GRID)
+        *accent = at % 4u == 0u ? 1.0f : down;
+    return 1;
+}
+static void smooth(pl_t *e)                              /* the steady voice's sound: the FM patches around the cursor, by nearness */
+{
+    float w = 0.0f, idx = 0.0f, fb = 0.0f, fo = 0.0f, cut = 0.0f, g = 0.0f, nd = 1e9f, nr = 1.0f;
+    const float z = 0.045f;
+    uint32_t i;
+    for (i = 0; i < PL_CORPUS; i++) {
+        const micro_patch_t *p = &e->c[i];
+        const float dx = (float)p->x - e->cx, dy = (float)p->y - e->cy, d = dx * dx + dy * dy;
+        float q, b, c, f;
+        if (p->engine != ENG_FM)
+            continue;
+        if (d < nd)
+            nd = d, nr = RATIO[p->pick % 14u];
+        if (d > 12000.0f)
+            continue;
+        q = 1.0f / (d + 80.0f);
+        q *= q;
+        b = (float)p->b * (1.0f / 255.0f), c = (float)p->c * (1.0f / 255.0f), f = (float)p->d * (1.0f / 255.0f);
+        w += q, idx += q * 8.0f * b * b, fb += q * 0.45f * c * c, fo += q * (f > 0.4f ? (f - 0.4f) * (1.0f / 0.6f) : 0.0f);
+        cut += q * (float)p->cutoff, g += q * (float)p->level * (1.0f / 28.0f);
+    }
+    if (w > 0.0f) {
+        w = 1.0f / w;
+        e->sm_idx += z * (idx * w - e->sm_idx), e->sm_fb += z * (fb * w - e->sm_fb), e->sm_fold += z * (fo * w - e->sm_fold);
+        e->sm_cut += z * (cut_hz((uint32_t)(int32_t)(cut * w)) - e->sm_cut), e->sm_gain += z * (fm_minf(g * w, 2.0f) - e->sm_gain);
+    }
+    e->sm_ratio += z * (nr - e->sm_ratio);
+    for (i = 0; i < PL_NOTES; i++) {
+        voice_t *v = &e->v[PL_GRAINV + i];
+        const note_t *n = &e->n[i];
+        if (n->gate && !v->on) {
+            static const micro_patch_t STEADY = {0, 0, ENG_FM, 0, 0, 0, 0, 1, 0, 255, 200, 1};
+            v->fade_d = 0.0f;
+            start(e, v, &STEADY, note_hz(e, grain_note(e, (uint32_t)n->note, 0)), 1.0f, 1.0f, 1.0f, ((float)(int32_t)i - 1.5f) * 0.3f, 0);
+            v->env_k = 1.0f;
+        }
+        if (!v->on)
+            continue;
+        if (n->gate)
+            v->hz = note_hz(e, grain_note(e, (uint32_t)n->note, 0));
+        v->ratio = e->sm_ratio, v->fb = e->sm_fb, v->gain = e->sm_gain * 0.55f;
+        v->fold = e->sm_fold * fm_minf(1.0f, 700.0f / v->hz);
+        v->idx_to = fm_minf(e->sm_idx, fm_maxf(0.0f, (0.5f * PL_SR - v->hz) / (v->hz * v->ratio) - 2.6f));
+        v->lp_k = 1.0f - fm_expf(-6.2831853f / PL_SR * fm_minf(e->sm_cut * fm_sqrtf(v->hz * (1.0f / 261.63f)), 0.45f * PL_SR));
+    }
+}
+void pl_begin(pl_t *e)
+{
+    static const float OWN[PL_NOTES] = {1.0f, 0.87f, 1.13f, 0.94f};
+    uint32_t i, k, n = 0;
+    int steady;
+    if (e->pending_set) {                                /* another scene: the notes play on, in its sound */
+        const uint8_t was = e->s.p[P_RHYTHM];
+        e->s = e->pending;
+        e->pending_set = 0;
+        if (e->s.p[P_RHYTHM] != was)
+            e->clk = 0.0f;
+    }
+    if (e->panic) {
+        e->panic = 0;
+        pl_all_off(e);
+        for (i = 0; i < PL_VOICES; i++)
+            e->v[i].on = 0, e->v[i].fade_d = 0.0f, e->v[i].fade_at = 255u;
+        for (i = 0; i < PL_ECHO; i++)
+            e->mem->el[i] = e->mem->er[i] = 0;
+        e->rl[0] = e->rl[1] = e->rl[2] = e->rl[3] = 0.0f;
+        for (i = 0; i < 1427u; i++) e->mem->d0[i] = 0.0f;
+        for (i = 0; i < 1877u; i++) e->mem->d1[i] = 0.0f;
+        for (i = 0; i < 2311u; i++) e->mem->d2[i] = 0.0f;
+        for (i = 0; i < 2879u; i++) e->mem->d3[i] = 0.0f;
+    }
+    if (e->deal_loop)
+        for (e->deal_loop = 0, i = 0; i < PL_LOOP; i++)
+            e->loop[i] = deal(e);
+    if (e->latch != (uint8_t)e->latched) {
+        e->latched = e->latch;
+        for (i = 0; i < PL_NOTES && !e->latch; i++)      /* the latch off: what no key holds ends */
+            if (e->n[i].gate && !e->n[i].held)
+                release(e, &e->n[i]);
+    }
+    if (e->shed) {                                       /* overload: the oldest note goes, and one fewer until it has been quiet */
+        note_t *old = 0;
+        e->shed = 0;
+        if (e->cap > 1u)
+            e->cap--;
+        for (i = 0; i < PL_NOTES; i++)
+            if (e->n[i].gate && (!old || (int32_t)(e->n[i].age - old->age) < 0))
+                old = &e->n[i];
+        if (old && pl_gated(e) > e->cap)
+            release(e, old);
+    } else if (e->cap < PL_NOTES && pl_quiet(e)) {
+        e->cap = PL_NOTES;
+    }
+    if (e->frames - e->ck_last > (uint32_t)PL_SR || !e->ck_n)
+        e->bpm = (float)e->s.p[P_TEMPO];
+    while (e->q_r != e->q_w) {
+        const uint32_t at = e->q_r % sizeof e->q_note;
+        if (e->q_vel[at]) pl_note_on(e, e->q_note[at]);
+        else pl_note_off(e, e->q_note[at]);
+        e->q_r++;
+    }
+    steady = e->s.p[P_PICK] == PICK_SMOOTH;
+    for (k = 0; k < PL_STEPS; k++) {
+        const float rate = pl_rate(&e->s, e->bpm);
+        float accent;
+        uint32_t at;
+        move(e);
+        for (i = 0; i < PL_NOTES; i++)
+            if (e->n[i].pend && !e->v[i * 2u + (e->n[i].cur ^ 1u)].on) {
+                const pick_t p = {e->n[i].pend_i, e->n[i].pend_st};
+                fire(e, &e->n[i], p, k, (float)e->n[i].pend_acc * (1.0f / 255.0f));
+            }
+        if (steady || !pl_gated(e))
+            continue;
+        if (!e->s.p[P_CLOCKS]) {
+            if (tick(e, &e->clk, &e->step, rate, &at)) {
+                e->beat = (uint8_t)(at % (e->s.p[P_RHYTHM] == RHY_EUCLID ? e->s.p[P_STEPS] : 16u));
+                if (sounds(e, at, 0, &accent)) {
+                    const pick_t p = choose(e, &e->last, e->recent, &e->nrec, at);
+                    for (i = 0; i < PL_NOTES; i++)
+                        if (e->n[i].gate)
+                            fire(e, &e->n[i], p, k, accent);
+                }
+            }
+        } else {                                         /* each note its own: a little off in FREE, turned in EUCLID */
+            const int free_ = e->s.p[P_RHYTHM] == RHY_FREE;
+            for (i = 0; i < PL_NOTES; i++) {
+                note_t *q = &e->n[i];
+                if (!q->gate || !tick(e, &q->clk, &q->step, free_ ? rate * OWN[i] : rate, &at))
+                    continue;
+                if (!i)
+                    e->beat = (uint8_t)(at % (e->s.p[P_RHYTHM] == RHY_EUCLID ? e->s.p[P_STEPS] : 16u));
+                if (sounds(e, at, i * 3u, &accent))
+                    fire(e, q, choose(e, &q->last, q->recent, &q->nrec, at + i * 3u), k, accent);
+            }
+        }
+    }
+    if (steady) {
+        for (i = 0; i < PL_GRAINV; i++)
+            fade_out(&e->v[i], 0, 40.0f);
+        smooth(e);
+    } else {
+        for (i = PL_GRAINV; i < PL_VOICES; i++)
+            fade_out(&e->v[i], 0, 40.0f);
+    }
+    e->ndeal[0] = e->ndeal[1] = 0;
+    for (i = 0; i < PL_VOICES; i++)                      /* dealt out in turn, so each core has half */
+        if (e->v[i].on) {
+            k = n++ & 1u;
+            e->deal[k][e->ndeal[k]++] = (uint8_t)i;
+        }
+    e->frames += PL_BLOCK;
+}
+
+/* ------------------------------------------------------------ the engines --- */
+RAM_CODE static void r_fm(voice_t *restrict v, const float *restrict sine, float *restrict t, uint32_t inc)
+{
+    const uint32_t inc2 = (uint32_t)(int32_t)((float)(int32_t)(inc >> 1) * fm_minf(v->ratio, 1073741824.0f / (float)(int32_t)((inc >> 1) + 1u))) << 1;
+    uint32_t p = v->ph, q = v->ph2, i;
+    float z1 = v->z1, z2 = v->z2, ix = v->idx;
+    const float to = v->idx_to * TURNS * (0.25f + 0.75f * v->env), dx = (to - ix) * (1.0f / (float)PL_STEP), fb = v->fb * 0.5f, fo = v->fold,
+                pre = (1.0f + 5.0f * fo) * 0.8f, bias = 0.1f * fo, wet = fm_minf(1.0f, 2.0f * fo);
+    for (i = 0; i < PL_STEP; i++) {
+        const float x = look(sine, q + turn((z1 + z2) * fb));
+        z2 = z1, z1 = x;
+        t[i] = look(sine, p + turn(x * ix));
+        ix += dx;
+        p += inc, q += inc2;
+    }
+    if (fo > 0.004f)
+        for (i = 0; i < PL_STEP; i++)
+            t[i] += (fold1(t[i] * pre + bias) - bias - t[i]) * wet;
+    v->ph = p, v->ph2 = q, v->z1 = z1, v->z2 = z2, v->idx = to;
+}
+RAM_CODE static void r_wave(voice_t *restrict v, const float *restrict a, const float *restrict b, float *restrict t, uint32_t inc)
+{
+    const uint32_t inc2 = v->det == 1.0f ? 0u : (uint32_t)(int32_t)((float)(int32_t)(inc >> 1) * v->det) << 1;
+    uint32_t p = v->ph, q = v->ph2, i;
+    float m = v->mix;
+    const float to = 1.0f - v->env * (1.0f - v->mix_lo), dm = (to - m) * (1.0f / (float)PL_STEP);
+    if (!inc2) {
+        for (i = 0; i < PL_STEP; i++, m += dm, p += inc) {
+            const float x = look8(a, p);
+            t[i] = x + (look8(b, p) - x) * m;
+        }
+    } else {
+        for (i = 0; i < PL_STEP; i++, m += dm, p += inc, q += inc2) {
+            const float x = look8(a, p) + look8(a, q);
+            t[i] = 0.65f * (x + (look8(b, p) + look8(b, q) - x) * m);
+        }
+    }
+    v->ph = p, v->ph2 = q, v->mix = to;
+}
+RAM_CODE static void r_pluck(voice_t *restrict v, float *restrict s, float *restrict t)
+{
+    uint32_t i, w = v->w, rng = v->rng;
+    const uint32_t len = v->len;
+    const float fr = 1.0f - v->frac, k = v->damp, g = v->loss, flip = v->flip;
+    float was = v->z1;
+    for (i = 0; i < PL_STEP; i++) {
+        const uint32_t next = w + 1u < len ? w + 1u : 0u;
+        const float o = s[w] + (s[next] - s[w]) * fr;
+        float y = (o + (was - o) * k) * g;
+        was = o;
+        if (flip > 0.0f && uni(&rng) < flip)             /* a string that forgets which way it swings: a drum */
+            y = -y;
+        s[w] = y;
+        w = next;
+        t[i] = o;
+    }
+    v->w = w, v->z1 = was, v->rng = rng;
+}
+RAM_CODE static void r_noise(voice_t *restrict v, float *restrict t)
+{
+    uint32_t i, at = v->hold_at, rng = v->rng;
+    float a1 = v->s[0], a2 = v->s[1], b1 = v->s[2], b2 = v->s[3], h = v->hold;
+    const float c0 = v->k[0], c1 = v->k[1], rr = v->k[2], g = v->k[3], d = v->breath;
+    for (i = 0; i < PL_STEP; i++) {
+        float y, z;
+        if (!at)
+            at = v->hold_n, h = bip(rnd(&rng)) * g;
+        at--;
+        y = h + c0 * a1 - rr * a2;
+        a2 = a1, a1 = y;
+        z = h + c1 * b1 - rr * b2;
+        b2 = b1, b1 = z;
+        t[i] = y + z * d;
+    }
+    v->s[0] = fm_flush(a1), v->s[1] = fm_flush(a2), v->s[2] = fm_flush(b1), v->s[3] = fm_flush(b2);
+    v->hold = h, v->hold_at = at, v->rng = rng;
+}
+RAM_CODE static void r_voice(voice_t *restrict v, float *restrict t, uint32_t inc)
+{
+    const float q = 1.0f - v->env, *pulse = v->pulse, br = v->breath;
+    const float f0 = v->f0[0] + (v->f1[0] - v->f0[0]) * q, f1 = v->f0[1] + (v->f1[1] - v->f0[1]) * q, f2 = v->f0[2] + (v->f1[2] - v->f0[2]) * q;
+    float a = v->s[0], b = v->s[1], c = v->s[2], d = v->s[3], g = v->s[4], h = v->s[5];
+    uint32_t i, p = v->ph, rng = v->rng;
+    for (i = 0; i < PL_STEP; i++, p += inc) {
+        const float x = look8(pulse, p) + bip(rnd(&rng)) * 0.5f * br;
+        a += f0 * b, b += f0 * (x - a - 0.1f * b);
+        c += f1 * d, d += f1 * (x - c - 0.1f * d);
+        g += f2 * h, h += f2 * (x - g - 0.1f * h);
+        t[i] = b + 0.7f * d + 0.4f * h;
+    }
+    v->s[0] = fm_flush(a), v->s[1] = fm_flush(b), v->s[2] = fm_flush(c), v->s[3] = fm_flush(d), v->s[4] = fm_flush(g), v->s[5] = fm_flush(h);
+    v->ph = p, v->rng = rng;
+}
+RAM_CODE static void voice_block(pl_mem_t *restrict m, voice_t *restrict v, float *restrict l, float *restrict r)
+{
+    float t[PL_STEP];
+    uint32_t k, i;
+    for (k = v->from; k < PL_STEPS; k++) {
+        const float hz = v->drop > 0.01f ? fm_minf(v->hz * fm_exp2f(v->drop * (1.0f / 12.0f)), 0.45f * PL_SR) : v->hz;
+        const uint32_t inc = inc_of(hz);
+        float *restrict ol = l + k * PL_STEP, *restrict or = r + k * PL_STEP;
+        float amp, to, d, y = v->lp, fade_to = v->fade;
+        const float lk = v->lp_k, pl = v->pl, pr = v->pr;
+        v->drop *= 0.94137f;                             /* a 12 ms fall */
+        switch (v->engine) {
+        case ENG_FM: r_fm(v, m->sine, t, inc); break;
+        case ENG_WAVE: r_wave(v, m->wa[v->buf], m->wb[v->buf], t, inc); break;
+        case ENG_PLUCK: r_pluck(v, m->string[v->buf], t); break;
+        case ENG_NOISE: r_noise(v, t); break;
+        default: r_voice(v, t, inc); break;
+        }
+        v->env *= v->env_k;
+        if (v->fade_d > 0.0f && (v->fade_at == 255u || k >= v->fade_at)) {
+            fade_to = v->fade - v->fade_d * (float)PL_STEP;
+            if (fade_to < 0.001f)
+                fade_to = 0.0f;
+        }
+        amp = v->amp;
+        to = v->env * v->gain * fade_to;                 /* the first step ramps up from nothing: 0.7 ms */
+        d = (to - amp) * (1.0f / (float)PL_STEP);
+        for (i = 0; i < PL_STEP; i++) {
+            float o;
+            y += lk * (t[i] - y);
+            o = y * amp;
+            amp += d;
+            ol[i] += o * pl;
+            or[i] += o * pr;
+        }
+        v->lp = fm_flush(y), v->amp = to, v->fade = fade_to, v->n++;
+        if (fade_to <= 0.0f || v->env < 0.0001f) {
+            v->on = 0;
+            v->fade_d = 0.0f;
+            break;
+        }
+    }
+    v->from = 0;
+    v->fade_at = 255u;
+}
+void pl_voices(pl_t *e, uint32_t core)
+{
+    float *l = e->bus[core][0], *r = e->bus[core][1];
+    uint32_t i;
+    for (i = 0; i < PL_BLOCK; i++)
+        l[i] = r[i] = 0.0f;
+    for (i = 0; i < e->ndeal[core]; i++)
+        FAR(voice_block)(e->mem, &e->v[e->deal[core][i]], l, r);
+}
+
+/* ------------------------------------------------------------ the effects --- */
+RAM_CODE static void fx_drive(float *restrict l, float *restrict r, float amt, float make)
+{
+    const float g = 1.0f + amt * amt * 24.0f, b = 0.15f * amt, off = soft(b);
+    uint32_t i;
+    for (i = 0; i < PL_BLOCK; i++)
+        l[i] = (soft(l[i] * g + b) - off) * make, r[i] = (soft(r[i] * g + b) - off) * make;
+}
+RAM_CODE static void fx_crush(pl_t *restrict e, float amt, float q)
+{
+    const float hold = 1.0f + amt * amt * 22.0f, per = 1.0f / q;
+    float x = e->hx, y = e->hy, n = e->hn;
+    uint32_t i;
+    for (i = 0; i < PL_BLOCK; i++) {
+        n -= 1.0f;
+        if (n <= 0.0f) {
+            n += hold;
+            x = fm_floorf(e->l[i] * q + 0.5f) * per, y = fm_floorf(e->r[i] * q + 0.5f) * per;
+        }
+        e->l[i] = x, e->r[i] = y;
+    }
+    e->hx = x, e->hy = y, e->hn = n;
+}
+INL float tape(const int16_t *t, uint32_t w, float back)
+{
+    const int32_t n = (int32_t)back;
+    const float f = back - (float)n;
+    uint32_t a = w + PL_ECHO - (uint32_t)n, b;
+    if (a >= PL_ECHO) a -= PL_ECHO;
+    b = a ? a - 1u : PL_ECHO - 1u;
+    return ((float)t[a] + ((float)t[b] - (float)t[a]) * f) * (1.0f / 16384.0f);
+}
+INL int16_t cut16(float x) { return (int16_t)(int32_t)(soft(x) * 16383.0f); }
+RAM_CODE static void fx_echo(pl_t *restrict e, float amt, float tl, float tr, float dl, float dr)
+{
+    int16_t *restrict el = e->mem->el, *restrict er = e->mem->er;
+    const float fb = 0.35f + 0.45f * amt, wet = 0.8f * amt;
+    float a = e->e_l, b = e->e_r;
+    uint32_t i, w = e->e_w;
+    for (i = 0; i < PL_BLOCK; i++) {
+        const float x = tape(el, w, tl), y = tape(er, w, tr);
+        tl += dl, tr += dr;
+        a += 0.28f * (x - a);
+        b += 0.28f * (y - b);
+        el[w] = cut16(e->l[i] + b * fb);
+        er[w] = cut16(e->r[i] + a * fb);
+        if (++w >= PL_ECHO) w = 0;
+        e->l[i] += x * wet;
+        e->r[i] += y * wet;
+    }
+    e->e_l = fm_flush(a), e->e_r = fm_flush(b), e->e_w = w;
+}
+RAM_CODE static void fx_space(pl_t *restrict e, float amt)       /* four delays feeding each other */
+{
+    float *restrict d0 = e->mem->d0, *restrict d1 = e->mem->d1, *restrict d2 = e->mem->d2, *restrict d3 = e->mem->d3;
+    float a = e->rl[0], b = e->rl[1], c = e->rl[2], d = e->rl[3];
+    uint32_t i, p0 = e->ri[0], p1 = e->ri[1], p2 = e->ri[2], p3 = e->ri[3];
+    const float g = 0.72f + 0.24f * amt, wet = 0.7f * amt;
+    for (i = 0; i < PL_BLOCK; i++) {
+        const float x = (e->l[i] + e->r[i]) * 0.35f, o0 = d0[p0], o1 = d1[p1], o2 = d2[p2], o3 = d3[p3], h = (o0 + o1 + o2 + o3) * 0.5f;
+        a += 0.45f * (o0 - h - a), b += 0.45f * (o1 - h - b), c += 0.45f * (o2 - h - c), d += 0.45f * (o3 - h - d);
+        d0[p0] = x + a * g, d1[p1] = b * g - x, d2[p2] = x + c * g, d3[p3] = d * g - x;
+        if (++p0 >= 1427u) p0 = 0;
+        if (++p1 >= 1877u) p1 = 0;
+        if (++p2 >= 2311u) p2 = 0;
+        if (++p3 >= 2879u) p3 = 0;
+        e->l[i] += (o0 + o2) * wet;
+        e->r[i] += (o1 + o3) * wet;
+    }
+    e->rl[0] = fm_flush(a), e->rl[1] = fm_flush(b), e->rl[2] = fm_flush(c), e->rl[3] = fm_flush(d);
+    e->ri[0] = p0, e->ri[1] = p1, e->ri[2] = p2, e->ri[3] = p3;
+}
+RAM_CODE static float finish(pl_t *restrict e, float lvl)
+{
+    float x1 = e->ox, y1 = e->oy, a = e->dx, b = e->dy, g = e->m_lvl, pk = 0.0f;
+    const float dg = (lvl - g) * (1.0f / (float)PL_BLOCK);
+    uint32_t i;
+    for (i = 0; i < PL_BLOCK; i++) {
+        const float x = e->l[i], y = e->r[i];
+        a = x - x1 + 0.9985f * a, b = y - y1 + 0.9985f * b;      /* DC out: 10 Hz */
+        x1 = x, y1 = y;
+        g += dg;
+        e->l[i] = soft(a * g) * 0.85f, e->r[i] = soft(b * g) * 0.85f;
+        pk = fm_maxf(pk, fm_maxf(fm_fabsf(e->l[i]), fm_fabsf(e->r[i])));
+    }
+    e->ox = x1, e->oy = y1, e->dx = fm_flush(a), e->dy = fm_flush(b), e->m_lvl = lvl;
+    return pk;
+}
+void pl_end(pl_t *e)
+{
+    const uint8_t *p = e->s.p;
+    uint32_t i;
+    float pk;
+    for (i = 0; i < PL_BLOCK; i++) {
+        e->l[i] = (e->bus[0][0][i] + e->bus[1][0][i]) * 0.42f;
+        e->r[i] = (e->bus[0][1][i] + e->bus[1][1][i]) * 0.42f;
+    }
+    if (p[P_DRIVE]) {
+        const float a = (float)p[P_DRIVE] * (1.0f / 127.0f);
+        FAR(fx_drive)(e->l, e->r, a, fm_exp2f(-0.55f * fm_log2f(1.0f + a * a * 24.0f)));
+    }
+    if (p[P_CRUSH]) {
+        const float a = (float)p[P_CRUSH] * (1.0f / 127.0f);
+        FAR(fx_crush)(e, a, fm_exp2f(12.0f - 8.0f * a));
+    }
+    if (p[P_ECHO] && e->fx_idle < 255u) {
+        const float a = (float)p[P_ECHO] * (1.0f / 127.0f), md = PL_SR * (0.0004f + 0.004f * a), per = (float)PL_BLOCK / PL_SR;
+        const float t0 = 0.31f * PL_SR + md * fm_sin_turns(e->lo1), u0 = 0.43f * PL_SR + md * fm_sin_turns(e->lo2);
+        e->lo1 += 0.7f * per, e->lo2 += 0.96f * per;
+        if (e->lo1 >= 1.0f) e->lo1 -= 1.0f;
+        if (e->lo2 >= 1.0f) e->lo2 -= 1.0f;
+        FAR(fx_echo)(e, a, t0, u0, (0.31f * PL_SR + md * fm_sin_turns(e->lo1) - t0) * (1.0f / (float)PL_BLOCK),
+                     (0.43f * PL_SR + md * fm_sin_turns(e->lo2) - u0) * (1.0f / (float)PL_BLOCK));
+    }
+    if (p[P_SPACE] && e->fx_idle < 255u)
+        FAR(fx_space)(e, (float)p[P_SPACE] * (1.0f / 127.0f));
+    {
+        const float v = (float)p[P_LEVEL] * (1.0f / 100.0f);
+        pk = FAR(finish)(e, 1.35f * v * v);
+    }
+    e->peak = pk > e->peak ? pk : e->peak * 0.97f;
+    if (pk > 0.0002f)
+        e->silent = 0, e->fx_idle = 0;
+    else {
+        if (e->silent < 0x40000000u)
+            e->silent += PL_BLOCK;
+        if (e->ndeal[0])
+            e->fx_idle = 0;
+        else if (e->fx_idle < 255u)                      /* 0.74 s with nothing in or out: the effects rest */
+            e->fx_idle++;
+    }
+}
+void pl_block(pl_t *e)
+{
+    pl_begin(e);
+    pl_voices(e, 0);
+    pl_voices(e, 1);
+    pl_end(e);
+}
+
+#ifdef PL_TOOLS
+void pl_render_patch(pl_t *e, const micro_patch_t *p, float hz, float len, float stretch, float *out, uint32_t n)
+{
+    static float r[PL_BLOCK];
+    voice_t *v = &e->v[0];
+    uint32_t i, k;
+    v->fade_d = 0.0f;
+    v->rng = 0x9E3779B9u;
+    start(e, v, p, hz, len, stretch, 1.0f, -1.0f, 0);
+    v->pl = 1.0f;
+    for (i = 0; i + PL_BLOCK <= n; i += PL_BLOCK) {
+        for (k = 0; k < PL_BLOCK; k++)
+            out[i + k] = 0.0f;
+        if (v->on)
+            voice_block(e->mem, v, out + i, r);
+    }
+    v->on = 0;
+}
+#endif

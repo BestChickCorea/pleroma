@@ -1,0 +1,23 @@
+# Pleroma build settings (base/tools/build.py)
+name = "Pleroma"
+id_prefix = "FM-1_365"         # package identity: dev builds FM-1_36500, release X.Y.Z FM-1_365XXYYZZ (365 aeons)
+usb_manufacturer = "Pleroma"
+usb_product = "Pleroma"
+toolchain = "open"             # Julius Vitkauskas's pi32v2-llvm, pinned in tools/pi32v2.lock
+cpu2 = true                    # both cores: half the voices each
+cpu2_fallback = true           # if the second core ever stops answering, the FM-1 plays on with one
+cpu2_stack = 4096
+lcd_slow_newer = true          # the newer FM-1s' screens at M-VAVE's own 12 MHz; GLO > SCREEN SPEED can choose
+o2 = ["dsp/pl_engine.c", "dsp/pl_scene.c"]
+include = ["dsp"]
+words = "words.tsv"
+tagline = "a grain synthesizer that stores no samples"
+repo = "https://github.com/BestChickCorea/pleroma"
+licence = "MPL-2.0"
+credits = ""
+author = "BestChickCorea"
+description = "Pleroma turns the M-VAVE FM-1 into a grain synthesizer that stores no samples. 256 tiny patches lie on a map, dark to bright and calm to noisy, and a clock plays the ones around your cursor. Five sound engines, 128 wavetables picked by their pictures, loops, Euclidean rhythms, scales, four effects, 16 scenes and 16 of your own. Phthalo green, and seven more color themes."
+tags = ["synth", "generative"]
+backup = true                  # the scenes and settings backed up and restored over USB
+backup_ext = "pleromabak"
+backup_holds = "your 16 scenes and settings"
