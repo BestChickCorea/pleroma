@@ -37,6 +37,18 @@ A quick start, then every page: the map, rhythm, scales, engines, wavetables and
 </tr>
 </table>
 
+## Shape it by asking
+
+Plug the FM-1 in, and tell Claude what you want to hear:
+
+> *"Make this darker and slower."*
+>
+> *"Hold an F minor 7 and drift toward the noisy side for twenty seconds."*
+>
+> *"Build me rain on glass."*
+
+**[Get the helper for Claude](https://bestchickcorea.github.io/pleroma/claude/Pleroma.mcpb)**, then double-click it with the Claude desktop app installed. It can take back each change, and it saves only when you ask. You need an FM-1 running Pleroma 0.2 or later. [How it works](tools/pleroma-mcp/README.md)
+
 ## You play a place
 
 <p align="center"><img src="docs/readme/map.gif" width="760" alt="The map playing: the cursor circles by itself, and the marks inside its ring flash as they sound"></p>
@@ -93,6 +105,7 @@ needs Emscripten, or clang with a WASI C library.
 | `app/app.c`, `themes.inc`, `screen.inc`, `panel.inc` | The app on fm1-base: storage and the saver, colors, pages, controls |
 | `app/tests/`, `tests/` | Simulator scripts; the engine's tests; the emulator's |
 | `app/remote.inc`, `web/control/` | The controls over USB, and the page that shows them |
+| `tools/pleroma-mcp/` | The helper for Claude, a Model Context Protocol server, and its tests |
 | `web/`, `docs/guide.html`, `tools/make_*` | The pages and what fills them in |
 | `base/` | fm1-base, a submodule |
 

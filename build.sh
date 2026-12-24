@@ -3,6 +3,7 @@
 # Pleroma, all of it, into site/: the emulator, the installer with the firmware inside, the guide and the package.
 #   FM1B_OPEN_TC  pi32v2-llvm's bin/ (default ~/.pi32v2-llvm/current/bin; tools/setup_open_tc.sh fetches it on Linux)
 #   AC79_SDK      the three SDK files a package carries (default: base/.toolchain/ac79-sdk, fetched if missing)
+#   node and npm  for Claude's helper, Pleroma.mcpb
 #   emcc          Emscripten, for the emulator; else clang with a WASI C library (tools/wasi/emcc)
 set -e
 cd "$(dirname "$0")"
@@ -47,6 +48,11 @@ if [ "$web" = 1 ]; then
     python3 tools/make_emulator.py app/build/emu/app.wasm "$OUT/Pleroma Emulator.html"
 else
     echo "build.sh: NO EMULATOR was made (build/web.log says why; it needs Emscripten: brew install emscripten)"
+fi
+if command -v npm >/dev/null 2>&1; then
+    tools/make_mcpb.sh "$OUT/Pleroma.mcpb" || echo "build.sh: Pleroma.mcpb was not rebuilt (npm could not fetch its USB MIDI package)"
+else
+    echo "build.sh: Pleroma.mcpb was not rebuilt (it needs Node.js: brew install node)"
 fi
 (cd "$OUT" && python3 - <<'P'
 import hashlib, pathlib

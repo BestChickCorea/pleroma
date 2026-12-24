@@ -36,7 +36,7 @@ footer { margin-top: 48px; color: var(--dim); font-size: 14px; border-top: 1px s
 <body>
 <div class="wrap">
 <nav class="toc" aria-label="Contents"><ol>
-<li><a href="#start">Quick start</a></li><li><a href="#map">The map</a></li><li><a href="#pick">Picking grains</a></li><li><a href="#grain">The grains</a></li><li><a href="#rhythm">Rhythm</a></li><li><a href="#notes">Keys and scales</a></li><li><a href="#engines">Five engines</a></li><li><a href="#waves">Wavetables</a></li><li><a href="#fx">Effects</a></li><li><a href="#play">Playing</a></li><li><a href="#scenes">Scenes and saving</a></li><li><a href="#panel">The panel</a></li><li><a href="#controls">Controls on a computer</a></li><li><a href="#see">Easier to see</a></li><li><a href="#midi">MIDI</a></li><li><a href="#install">Install, and go back</a></li><li><a href="#wrong">If something goes wrong</a></li><li><a href="#spec">Specifications</a></li>
+<li><a href="#start">Quick start</a></li><li><a href="#map">The map</a></li><li><a href="#pick">Picking grains</a></li><li><a href="#grain">The grains</a></li><li><a href="#rhythm">Rhythm</a></li><li><a href="#notes">Keys and scales</a></li><li><a href="#engines">Five engines</a></li><li><a href="#waves">Wavetables</a></li><li><a href="#fx">Effects</a></li><li><a href="#play">Playing</a></li><li><a href="#scenes">Scenes and saving</a></li><li><a href="#panel">The panel</a></li><li><a href="#controls">Controls on a computer</a></li><li><a href="#claude">Asking Claude</a></li><li><a href="#see">Easier to see</a></li><li><a href="#midi">MIDI</a></li><li><a href="#install">Install, and go back</a></li><li><a href="#wrong">If something goes wrong</a></li><li><a href="#spec">Specifications</a></li>
 </ol></nav>
 <main>
 <h1>Pleroma</h1>
@@ -103,6 +103,18 @@ footer { margin-top: 48px; color: var(--dim); font-size: 14px; border-top: 1px s
 <ul><li><b>The map.</b> Drag the cursor anywhere. The marks flash as they play.</li><li><b>Where it is.</b> Beside each name is its knob, and beside each title the button that opens its page, so you can find it again on the FM-1.</li><li><b>Wavetables.</b> All 128 pictures at once. Press one to light it, or a name for its whole family.</li><li><b>Undo</b> takes back the last thing you did on the page. ↺ puts one control back as it was saved.</li><li><b>Compare</b> is SEL + FX: the scene as saved, then yours again.</li><li><b>Save</b> asks for a U place and a name. Press Stop, and wait until it says Saved.</li></ul>
 <h3>Every control</h3>
 <div class="t">{{CONTROLS}}</div>
+
+<h2 id="claude">Asking Claude</h2>
+<p>Pleroma has a helper for the Claude desktop app. Say what you want to hear, and it works the FM-1 for you, live.</p>
+<ol><li>Plug in an FM-1 running Pleroma 0.2 or later.</li><li>Double-click <a href="Pleroma.mcpb">Pleroma.mcpb</a> with the Claude desktop app installed, and choose Install.</li><li>Ask "What is Pleroma playing?"</li></ol>
+<div class="t"><table><tr><th>Say</th><th>What it does</th></tr>
+<tr><td>Make this darker and slower</td><td>Moves the cursor and the rate a little, says what it changed, and asks how it sounds</td></tr>
+<tr><td>Hold an F minor 7 and drift toward the noisy side for twenty seconds</td><td>Plays the chord by itself and glides over the map</td></tr>
+<tr><td>Build me rain on glass</td><td>Sets up engines, waves, rhythm and effects from a recipe</td></tr>
+<tr><td>What's around here on the map?</td><td>Tells you which kinds of sound lie in the circle</td></tr>
+<tr><td>Take that back</td><td>Undoes its changes, one at a time, up to 50</td></tr>
+<tr><td>Save it as U04, call it Rusty Bells</td><td>Saves. It never saves unless you ask, and asks before it replaces a scene</td></tr></table></div>
+<p>Claude can't hear your FM-1, so tell it what you hear. It works with a real FM-1, not with the emulator. On Windows, close the installer page first: only one program at a time can use the FM-1's MIDI port.</p>
 
 <h2 id="see">Easier to see</h2>
 <figure><img src="img/screen-zoom.png" alt="Large print: four parameters with big values" width="240" height="240"><figcaption>Hold <b>GLO</b> and the page becomes four big values; the knobs still work. <b>GLO</b>, LARGE PRINT keeps it that way. Any knob you turn shows its value large for a moment.</figcaption></figure>

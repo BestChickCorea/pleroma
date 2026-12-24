@@ -6,6 +6,7 @@
 
   index.html  the front page (web/index.html)     emu/      the emulator
   install/    the installer                       manual/   the guide
+  claude/     Claude's helper, Pleroma.mcpb
 
 Only the links between the pages change. (.github/workflows/pages.yml)"""
 import re
@@ -35,6 +36,7 @@ def main():
             raise SystemExit(f"{src / name} is not version {version}")
         for other, there in PAGES.items():
             page = re.sub(f'href="{re.escape(other)}(#[^"]*)?"', lambda m: f'href="../{there}/{m[1] or ""}"', page)
+        page = page.replace('href="Pleroma.mcpb"', 'href="../claude/Pleroma.mcpb"')
         left = re.findall(r'href="(Pleroma[^"]*\.html[^"]*)"', page)
         if left:
             raise SystemExit(f"{name}: a link that leads nowhere on the site: {left}")
@@ -44,6 +46,8 @@ def main():
             page = page.replace("<main>", "<main>\n" + CAUTION)
         (out / where).mkdir(parents=True)
         (out / where / "index.html").write_text(page, encoding="utf-8")
+    (out / "claude").mkdir()
+    shutil.copyfile(src / "Pleroma.mcpb", out / "claude" / "Pleroma.mcpb")
     front = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
     front = front.replace("{{VERSION}}", version).replace("{{REPO}}", REPO)
     (out / "index.html").write_text(front, encoding="utf-8")

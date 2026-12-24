@@ -90,13 +90,15 @@ jobs:
         # everything, its tests in the middle: it stops if one fails
         ./build.sh
         [ -f app/build/emu/app.wasm ] || { cat build/web.log; echo "no emulator: its tests did not run"; exit 1; }
+        [ -f site/Pleroma.mcpb ] || { echo "no helper for Claude"; exit 1; }
         out=build/release-assets
         mkdir -p $out/licences
         cp app/build/$pkg.fwsc "$out/$pkg-$version.fwsc"
         cp app/build/$pkg.bin "$out/$pkg-$version-app.bin"
         cp app/build/firmware.json $out/
         # the pages, for the web site (pages.yml)
-        (cd site && zip -q "../$out/$pkg-$version-pages.zip" "Pleroma Emulator.html" "Pleroma Guide.html" "Pleroma Installer.html")
+        (cd site && zip -q "../$out/$pkg-$version-pages.zip" "Pleroma Emulator.html" "Pleroma Guide.html" "Pleroma Installer.html" Pleroma.mcpb)
+        cp site/Pleroma.mcpb $out/
         # the licences (ours, fm1-base's and felucca-bsp's, the SDK files' Apache-2.0) and the compiler that built it
         cp LICENSE $out/licences/LICENSE-pleroma.txt
         cp base/LICENSE $out/licences/LICENSE-fm1-base.txt
