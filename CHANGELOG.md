@@ -2,7 +2,7 @@
 
 Changes to Pleroma, newest first. Each release's own notes are in [docs/release-notes.md](docs/release-notes.md).
 
-## Unreleased
+## 0.2.1-beta - 2026-12-24
 
 ### Fixed
 
