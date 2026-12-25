@@ -268,7 +268,7 @@ function useful() {
   for (const [k, v] of Object.entries(off)) root.querySelector(`[data-key="${k}"]`)?.classList.toggle('unused', v);
   const mine = at('chords.progression') === byKey.get('chords.progression').hi, card = root.querySelector('.plc-card.p13');       /* (MINE: the last) */
   if (card) card.hidden = !mine;
-  if (mine) for (let n = 1; n <= 8; n++) root.querySelector(`[data-key="chords.mine_${n}"]`)?.classList.toggle('unused', n > at('chords.length'));
+  if (mine) for (let n = 1; n <= 8; n++) { const row = root.querySelector(`[data-key="chords.mine_${n}"]`); if (row) row.hidden = n > at('chords.length'); }
 }
 function paint(c) { for (const e of cells) if (e.c === c) e.show(values[c.i]); after(); }
 function marks() {

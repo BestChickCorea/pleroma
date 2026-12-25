@@ -121,3 +121,6 @@ body.plc-on .tabs { max-width: 1440px; padding: 4px 20px 0; }
   .plc-wrow { grid-template-columns: 70px repeat(8, minmax(0, 1fr)); }
 }
 @media (prefers-reduced-motion: reduce) { #plc * { transition: none !important; animation-duration: .01ms !important; } #plc .dot.hit { opacity: 1; } }
+/* your own chords: the words once, not eight times */
+#plc [data-key^="chords.mine_"][hidden] { display: none; }
+#plc [data-key^="chords.mine_"]:not([data-key="chords.mine_1"]) .plc-ex { display: none; }
