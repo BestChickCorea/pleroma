@@ -32,7 +32,8 @@ const CARDS = [
   ['Pattern', 4, ['euclid.steps', 'euclid.hits', 'euclid.rotate', 'euclid.accent']],
   ['Chords', 10, ['chords.progression', 'chords.each', 'chords.type', 'chords.voicing']],
   ['Notes', 5, ['notes.key', 'notes.scale', 'notes.spread', 'notes.transpose']],
-  ['Effects', 6, ['fx.drive', 'fx.crush', 'fx.echo', 'fx.space', 'fx.compress']],
+  ['Effects', 6, ['fx.drive', 'fx.crush', 'fx.echo', 'fx.space']],
+  ['Levels', 11, ['fx.compress']],
   ['Settings', 9, SNAP.controls.filter(c => c.scope).map(c => c.key)]];
 const FRONT = ['pick', 'map.x', 'map.y', 'grain.rate', 'map.scatter'];
 

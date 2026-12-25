@@ -58,14 +58,14 @@ Left is dark and right is bright. Low is calm and high is noisy. A clock keeps p
 <table>
 <tr>
 <td align="center" valign="top" width="25%"><img src="docs/img/screen-rhythm.png" width="200" alt="A 13-step Euclidean pattern"><br><b>Give it a pulse</b><br>Free, on a grid with swing, or Euclidean. It follows a MIDI clock.</td>
-<td align="center" valign="top" width="25%"><img src="docs/img/screen-notes.png" width="200" alt="A scale on an octave of piano keys"><br><b>Stay in key</b><br>13 scales. Grains leap about on them, so one held note becomes a tune.</td>
+<td align="center" valign="top" width="25%"><img src="docs/img/screen-chords.png" width="200" alt="Four boxes with chord names, the first one lit"><br><b>Hold one key, get the chords</b><br>13 progressions, or one that drifts for ever. Plain, jazzy or stark.</td>
 <td align="center" valign="top" width="25%"><img src="docs/img/screen-waves.png" width="200" alt="Rows of small wave pictures, some lit"><br><b>Pick waves by eye</b><br>128 wavetables, all on the FM-1. Light the ones you like.</td>
 <td align="center" valign="top" width="25%"><img src="docs/img/screen-engines.png" width="200" alt="Five engines, each with its own mark"><br><b>Mix five engines</b><br>FM, wavetables, plucks, noise and voices, on one map.</td>
 </tr>
 </table>
 
 - **Four ways to choose the next grain:** a loop that slowly changes, a chain of like sounds, a scatter, or one smooth gliding voice.
-- **Chord progressions from one key:** 13 to choose from, or DRIFT, which makes them up as it goes. Plain to jazzy, in major or minor.
+- **Always in key:** 13 scales. Grains leap about on them, so one held note becomes a tune.
 - **Effects with character:** drive, an old sampler's crunch, an echo that wobbles, and space. A compressor keeps it even, and a limiter keeps it clean.
 - **16 scenes to start from**, and 16 places for your own. Saving waits for silence, so it never clicks.
 - **Easy on the eyes:** phthalo green, and seven more color themes on [Base16](https://github.com/tinted-theming/home) lines. Large print, low motion, and text for a screen reader.

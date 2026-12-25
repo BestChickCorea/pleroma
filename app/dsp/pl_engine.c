@@ -166,6 +166,7 @@ int pl_euclid(uint32_t step, uint32_t steps, uint32_t hits, uint32_t rotate)    
         return 1;
     return (step + rotate) % steps * hits % steps < hits;
 }
+static uint32_t octave(uint32_t n) { while (n >= 12u) n -= 12u; return n; }       /* % 12 without a 64-bit multiply beside loads (felucca-bsp docs/CPU.md) */
 static uint32_t nearest(uint32_t m, uint32_t key, uint32_t note)         /* on a scale: a tie goes down */
 {
     int32_t d;
@@ -195,7 +196,7 @@ static uint32_t grain_note(const pl_t *e, uint32_t note, uint32_t up)           
         }
         n += (int32_t)add;
         if (e->prog && add)                              /* a chord's own notes are right as they are; a leap lands on home's scale */
-            n = (int32_t)nearest(s->p[P_SCALE] ? SCALES[s->p[P_SCALE] % PL_SCALES].notes : pl_prog_scale(s, e->minor), e->home % 12u, (uint32_t)n);
+            n = (int32_t)nearest(s->p[P_SCALE] ? SCALES[s->p[P_SCALE] % PL_SCALES].notes : pl_prog_scale(s, e->minor), octave(e->home), (uint32_t)n);
     }
     if (e->prog)
         n += (int32_t)s->p[P_SHIFT] - 24;
@@ -440,7 +441,7 @@ static void home_set(pl_t *e)                            /* the lowest key. A mi
         if (e->src[i] < e->home)
             e->home = e->src[i];
     for (i = 0; i < e->nsrc; i++)
-        thirds |= 1u << (e->src[i] - e->home) % 12u;
+        thirds |= 1u << octave(e->src[i] - e->home);
     e->minor = (thirds >> 3 & 1u) && !(thirds >> 4 & 1u);
 }
 static void chord_set(pl_t *e)                           /* the notes that sound become the chord's: no gap, no new attack */
