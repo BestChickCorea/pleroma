@@ -53,7 +53,7 @@ await tool('set_parameters', set(['Reverb', 70], ['delay', 'off'], ['compression
 await tool('undo', {}, /fx\.space/);
 await tool('set_parameters', set(['fade in', '500 ms'], ['fade.release', '2.5 s'], ['delay time', '1/8']), /fade\.attack: NONE -> (49|50|51)0 MS\nfade\.release: 80 MS -> 2\.[456] S\nfx\.echo_time: TAPE -> 1\/8$/);
 await tool('undo', {}, /fade/);
-await tool('set_parameters', set(['fade.release', '30 seconds']), /-> 10\.2 S\nfade\.release goes no further/); await tool('set_parameters', set(['fade.release', '50%']), /-> 1\.\d S$/); await tool('set_parameters', set(['fade.release', 2]), /is a time/, no); await tool('undo', {}, /fade/); await tool('undo', {}, /fade/);
+await tool('set_parameters', set(['fade.release', '30 seconds']), /-> 10\.2 S\nfade\.release goes no further/); await tool('set_parameters', set(['fade.release', '50%']), /-> 590 MS$/); await tool('set_parameters', set(['fade.release', 2]), /is a time/, no); await tool('undo', {}, /fade/); await tool('undo', {}, /fade/);
 
 /* undo, step by step, to where it began */
 await tool('undo', {}, /Taken back: rhythm\.tempo\. 2 more/); await tool('undo', {}, /1 more/); await tool('undo', {}, /Taken back: grain\.rate.*\.$/);
