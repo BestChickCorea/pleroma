@@ -1,0 +1,54 @@
+# a note's fades (ENV's second page), and an echo in time (FX's second)
+wait 700
+tap ENV
+expect page 1
+tap ENV
+expect page 12
+tap ENV
+expect page 1
+tap ENV
+# a key let go sounds on; the screen counts it no more, and nothing is written until it is gone
+turn K2 60
+wait 60
+expect p_36 >45
+key 7 down 100 0
+wait 600
+expect notes 1
+key 7 up
+wait 100
+expect notes 0
+expect alive 1
+expect quiet 0
+wait 12000
+expect alive 0
+wait 6000
+expect quiet 1
+# PLAY off: the same. SEL + REC: at once
+tap PLAY
+wait 300
+expect notes 1
+tap PLAY
+wait 100
+expect notes 0
+expect alive 1
+press SEL
+tap REC
+release SEL
+wait 100
+expect alive 0
+# all notes off fades, all sound off doesn't
+midi 90 3C 64
+wait 200
+midi B0 7B 00
+wait 100
+expect alive 1
+midi B0 78 00
+wait 60
+expect alive 0
+# the echo's time
+tap FX
+tap FX
+expect page 11
+turn K3 1
+wait 40
+expect p_37 1

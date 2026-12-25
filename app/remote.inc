@@ -28,7 +28,8 @@ static const char *const PLR_KEY[PLR_N] = {
     "map.x", "map.y", "grain.rate", "map.scatter", "pick", "move", "move.speed", "move.size", "grain.stretch", "loop.change",
     "grain.clocks", "map.pressure", "rhythm", "rhythm.tempo", "rhythm.step", "rhythm.swing", "euclid.steps", "euclid.hits",
     "euclid.rotate", "euclid.accent", "notes.key", "notes.scale", "notes.spread", "notes.transpose", "fx.drive", "fx.crush",
-    "fx.echo", "fx.space", "engines", "level", "chords.progression", "chords.each", "chords.type", "chords.voicing", "fx.compress", "settings.theme", "settings.large_print", "settings.low_motion",
+    "fx.echo", "fx.space", "engines", "level", "chords.progression", "chords.each", "chords.type", "chords.voicing", "fx.compress", "fade.attack", "fade.release", "fx.echo_time",
+    "settings.theme", "settings.large_print", "settings.low_motion",
     "settings.midi_channel", "settings.tune", "settings.screen_speed"};
 
 static void plr_range(uint32_t i, int32_t *lo, int32_t *hi)

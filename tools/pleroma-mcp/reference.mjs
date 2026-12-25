@@ -29,7 +29,8 @@ move lets the cursor wander by itself: ORBIT is a circle (cyclic, like an LFO), 
   grains: `grain.rate: grains a second, 5 to 80, when rhythm is FREE. Under 10 are separate hits, 10 to 25 a flutter, over 30 one texture.
 grain.stretch: NATURAL lets each die away as it likes, FULL makes it last until the next. Slow rate with FULL is a pad; fast with NATURAL is dry and busy.
 grain.clocks: SHARED makes a chord pulse together, OWN lets each note run free, which blurs chords into a cloud.
-map.pressure: how much leaning on a key of the FM-1 widens the scatter.`,
+map.pressure: how much leaning on a key of the FM-1 widens the scatter.
+fade.attack and fade.release are the whole note's, not a grain's: how long it swells (to 5 s) and how long it goes on after it is let go (30 ms to 10 s), its grains and all. For a pad 0.4 to 1 s in and 1 to 4 s out; for drums and plucks NONE and 80 MS. While old notes die away they take up some of the four voices, and a new one takes the faintest's.`,
   rhythm: `rhythm: FREE (grain.rate), GRID (every step sounds) or EUCLID (euclid.hits spread evenly over euclid.steps).
 rhythm.tempo is in BPM. rhythm.step is a step's length: 1/16 is usual. rhythm.swing delays every second step: 30 to 55% swings. A MIDI clock coming in takes the tempo over.
 Good patterns: 3 in 8, 5 in 8, 7 in 16, 5 in 13, 11 in 16, 4 in 9. euclid.rotate moves the start. euclid.accent makes the first hit stand out: 30 to 60% gives a pulse.
@@ -45,7 +46,7 @@ To play one: set it, then play_chord with one note, such as notes ["C3"], and ho
   waves: `The wavetable engine takes only the lit waves, each grain the one nearest its own in brightness, so the map stays true. Families of eight: CLASSIC (sine to saw), PULSE, ORGAN, VOCAL, CHANT, GLASS, WIRE, HOLLOW, STRING, REED, SYNC, PHASE, FOLD, TORN, CHIP, BITS.
 Soft: ORGAN, HOLLOW, CLASSIC. Human: VOCAL, CHANT. Bright and thin: GLASS, WIRE, REED. Aggressive: SYNC, FOLD, TORN. 8-bit: CHIP, BITS, PULSE.
 It is only heard with WAVETABLE among the engines.`,
-  effects: `In this order: fx.drive (to 30 warms, over 60 dirt), fx.crush (an old sampler: 20 to 40 grit, over 70 broken), fx.echo (two tapes that wobble), fx.space (the room; over 90 is a cathedral). Each is OFF at 0. level is the scene's loudness: turn it down when raising drive or rate.
+  effects: `In this order: fx.drive (to 30 warms, over 60 dirt), fx.crush (an old sampler: 20 to 40 grit, over 70 broken), fx.echo (two tapes that wobble; fx.echo_time is TAPE, free of the tempo, or a note length that keeps to rhythm.tempo, and 1/8+DOT is an eighth on the left and a dotted one on the right), fx.space (the room; over 90 is a cathedral). Each is OFF at 0. level is the scene's loudness: turn it down when raising drive or rate.
 Last comes fx.compress, which evens out loud and quiet: 30 to 50% is gentle, over 80% dense, and brings up echoes and tails; OFF is the most lively. A limiter after it is always on, so nothing clips.`,
   words: `What people ask for, and what usually does it. Move a little, then ask.
 - darker: map.x down 30 to 60. brighter: up. softer, calmer: map.y down. harsher, busier: map.y up.
@@ -53,6 +54,8 @@ Last comes fx.compress, which evens out loud and quiet: 30 to 50% is gentle, ove
 - smoother: pick CHAIN, grain.stretch up, map.scatter down. choppier: grain.stretch down.
 - slower: grain.rate or rhythm.tempo down. denser: grain.rate over 30, grain.clocks OWN.
 - more alive: move WANDER, loop.change 10 to 20%, map.scatter up. steadier: the opposite.
+- softer beginnings: fade.attack up. notes that ring on, less abrupt: fade.release up.
+- echoes that clash with the beat: fx.echo_time 1/8+DOT or 1/8 DOT.
 - dreamy, further away: fx.space 90, fx.echo 60, grain.stretch up. drier, closer: both under 15.
 - more melodic: pick LOOP, a scale, notes.spread +12. simpler: notes.spread NONE.
 - lo-fi: fx.crush 40, fx.drive 30, PULSE or CHIP waves.
@@ -62,7 +65,7 @@ Last comes fx.compress, which evens out loud and quiet: 30 to 50% is gentle, ove
 - sadder: notes.scale MINOR. happier: MAJOR. more harmony, a song: chords.progression.
 - quieter, louder: level.`,
   recipes: `Start each with start_plain or a scene near it, then play_chord to hear it.
-- Slow pad: pick CHAIN, grain.rate 12/S, grain.stretch FULL, map.x 90, map.y 60, map.scatter 35, move WANDER, move.speed 10, fx.space 90, fx.echo 40.
+- Slow pad: pick CHAIN, grain.rate 12/S, grain.stretch FULL, map.x 90, map.y 60, map.scatter 35, move WANDER, move.speed 10, fade.attack 600 MS, fade.release 2.5 S, fx.space 90, fx.echo 40.
 - Music box: engines PLUCK and FM, pick LOOP, rhythm EUCLID, steps 16, hits 11, grain.stretch 8%, map.x 175, map.y 100, scale MAJ PENTA, notes.spread +24, fx.echo 50.
 - Rain on glass: engines FM, WAVETABLE and PLUCK, waves GLASS and WIRE, pick SCATTER, grain.rate 16/S, grain.clocks OWN, map.x 190, map.y 70, grain.stretch 10%, fx.space 75.
 - Broken radio: engines all but PLUCK, waves CHIP and BITS, rhythm EUCLID, steps 16, hits 9, map.x 170, map.y 190, map.scatter 85, loop.change 30%, fx.drive 70, fx.crush 70.
@@ -74,7 +77,7 @@ Last comes fx.compress, which evens out loud and quiet: 30 to 50% is gentle, ove
 - Gliding lead: pick SMOOTH, move ORBIT, move.speed 20, move.size 85, fx.echo 45, fx.space 60; one note at a time.`,
   trouble: `- Silent: no note is held and PLAY is off (play_chord), MASTER is down, or level is 0.
 - fm1_status says some notes were left out, or notes drop: it is too busy. Lower grain.rate, fx.space, or play fewer notes.
-- A control does nothing: it depends on another. grain.rate needs rhythm FREE; tempo, step and swing need GRID or EUCLID (tempo also times a chord progression); chords.* need a progression; euclid.* needs EUCLID; loop.change needs pick LOOP; move.speed and move.size need move.
+- A control does nothing: it depends on another. grain.rate needs rhythm FREE; tempo, step and swing need GRID or EUCLID (tempo also times a chord progression and a synced echo); chords.* need a progression; euclid.* needs EUCLID; loop.change needs pick LOOP; move.speed and move.size need move.
 - "Kept, not written yet": a save waits for silence, so stop the sound and wait before switching off.
 - The FM-1 isn't found: it must run Pleroma 0.2 or later. On Windows only one program can use its MIDI port: close the installer page.`,
 };

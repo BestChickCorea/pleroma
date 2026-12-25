@@ -291,6 +291,23 @@ static void v_levels(void)               /* how loud it is, and what the compres
         }
     }
 }
+static void v_fade(void)                 /* a note's loudness: up, held, let go; and the four notes as they are now */
+{
+    const int32_t a = 2 + (int32_t)cur.p[P_ATTACK] * 78 / 127, rel = 4 + (int32_t)cur.p[P_RELEASE] * 86 / 127, off = a + 44;
+    int32_t i;
+    for (i = 0; i < 188; i++) {
+        const float x = (float)i / (float)a, d = (float)(i - off) / (float)rel;
+        const int32_t h = (int32_t)(68.0f * (i < a ? x * x : i < off ? 1.0f : d < 1.0f ? fm_expf(-4.0f * d) * (1.0f - d) : 0.0f));
+        cv_rect(8 + i, 88 - h, 1, h, C_LINE), cv_rect(8 + i, 88 - h, 1, 2, C_HI);
+    }
+    cv_rect(8 + off, 16, 1, 72, C_DIM);
+    cv_text(12 + off, 14, &FONT_T, "LET GO", C_GRAY);
+    for (i = 0; i < (int32_t)PL_NOTES; i++) {
+        const int32_t x = 204 + i * 8, h = (int32_t)(fm_sqrtf(fm_clampf(eng.n[i].amp, 0.0f, 1.0f)) * 68.0f);
+        cv_rect(x, 20, 5, 68, C_LINE), cv_rect(x, 88 - h, 5, h, eng.n[i].gate ? C_WHITE : C_HI);
+    }
+    cv_rect(8, 88, 188, 1, C_GRAY);
+}
 static const char *const ENG_NAME[PL_ENGINES] = {"FM", "WAVETABLE", "PLUCK", "NOISE", "VOICE"};
 static const char *const ENG_SAYS[PL_ENGINES] = {"METAL, BELLS, BASS", "THE SHAPES YOU LIGHT", "STRINGS, WOOD, SNARES", "BREATH, HISS, CRUNCH", "VOWELS"};
 static void v_engines(void)
@@ -375,13 +392,14 @@ static void v_save(void)
         cv_text(x + 3, 61, &FONT_B, c, C_WHITE);
     }
 }
-static const char *const PAGE[NPAGES] = {"", "GRAIN", "MOVEMENT", "RHYTHM", "PATTERN", "NOTES", "EFFECTS", "ENGINES", "WAVETABLES", "", "CHORDS", "LEVELS"};
-static const char *const WORDS[NPAGES] = {"", "How each grain dies away, how the loop changes, how a chord keeps time.",
+static const char *const PAGE[NPAGES] = {"", "GRAIN", "MOVEMENT", "RHYTHM", "PATTERN", "NOTES", "EFFECTS", "ENGINES", "WAVETABLES", "", "CHORDS", "LEVELS + ECHO TIME", "FADES"};
+static const char *const WORDS[NPAGES] = {"", "How grains die away, and the loop changes. ENV again: a note's own fades.",
     "PRESETS chooses this from any page. The square is where you put the cursor.", "When grains come. ARP again: the pattern, then the chords.",
     "EUCLID's pattern. ARP again for the chords.", "Keeps notes in a key, and lets grains leap about in it. With LOOP that makes a tune.",
     "Each is off at 0. They come in this order. FX again: the levels.", "KNOB 1 which, KNOB 2 on or off. EDIT again: the wavetables.",
     "The WAVETABLE grains use the lit ones. All 128 are on board.", "",
-    "Hold one key: it is home, and the chords follow. ARP again for the tempo.", "How loud, and how even. FX again for the effects."};
+    "Hold one key: it is home, and the chords follow. ARP again for the tempo.", "How loud, how even, and when the echo comes. FX again for the effects.",
+    "How a note begins, and how it ends. ENV again for the grains."};
 static const char *const PICK_SAYS[PICKS] = {"LOOP: eight grains, over and over. Now and then one changes. REC deals new ones.",
     "CHAIN: each grain is chosen to sound like the one before it.", "SCATTER: any in the circle, the middle more often.",
     "SMOOTH: no grains. One steady voice a note glides over the map."};
@@ -401,6 +419,7 @@ static void page_body(void)
     case PG_WAVES: v_waves(); break;
     case PG_CHORDS: v_chords(); break;
     case PG_LEVELS: v_levels(); break;
+    case PG_FADE: v_fade(); break;
     default: v_glo(); break;
     }
 }
@@ -440,7 +459,7 @@ static void cell(uint32_t i, const char **name, char *t, int32_t *id)
 }
 static int plain_scale(int32_t id)       /* a number with a more and a less: it gets a bar */
 {
-    return id != P_KEY && id != P_SCALE && id != P_DIV && id != P_PROG && PARAM[id].max - PARAM[id].min > 4;
+    return id != P_KEY && id != P_SCALE && id != P_DIV && id != P_PROG && id != P_ECHOTIME && PARAM[id].max - PARAM[id].min > 4;
 }
 static void draw_foot(uint32_t now)
 {

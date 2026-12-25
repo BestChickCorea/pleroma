@@ -1,7 +1,7 @@
 <!-- What was tried on a real FM-1 and with which build, and what was not. Update it before each release. -->
-# Pleroma 0.3.0-beta
+# Pleroma 0.4.0-beta
 
-**This is a beta. One real FM-1 has run 0.2.1-beta; 0.3.0 has been tested on a computer only.** [Play it in your browser](https://bestchickcorea.github.io/pleroma/emu/): that is the firmware itself, with sound.
+**This is a beta. One real FM-1 has run 0.2.1-beta; 0.4.0 has been tested on a computer only.** [Play it in your browser](https://bestchickcorea.github.io/pleroma/emu/): that is the firmware itself, with sound.
 To try it on an FM-1 is at your own risk. Make a full copy with [M-Flasher](https://github.com/jvitkauskas/m-flasher) first.
 
 ### New
@@ -10,6 +10,8 @@ To try it on an FM-1 is at your own risk. Make a full copy with [M-Flasher](http
   follow. 13 to choose from, or DRIFT, which makes them up as it goes. [How it works](https://bestchickcorea.github.io/pleroma/manual/#chords)
 * **A compressor**, so a single note and a full chord are closer in loudness. Press FX twice for its knob and the meters.
 * **A limiter**, always on: nothing clips.
+* **Notes that swell and die away.** Press ENV twice for ATTACK and RELEASE. Six of the built-in scenes use them.
+* **An echo in time.** ECHO TIME, on the second FX page, follows the tempo. The built-in scenes with a rhythm use it.
 * The helper for Claude, Pleroma.mcpb, knows about chords. If you have it already, install the new one over it.
 
 ### Fixed
@@ -21,7 +23,7 @@ To try it on an FM-1 is at your own risk. Make a full copy with [M-Flasher](http
 
 ### If you have an earlier beta
 
-Your scenes and settings are kept, and your scenes sound as they did: the compressor starts off in them. **There is no way back for
+Your scenes and settings are kept, and your scenes sound as they did: the new controls start where they change nothing. **There is no way back for
 new scenes:** an earlier Pleroma shows U01 to U16 as EMPTY. Make a backup on the installer page before you update.
 
 More in the [changelog](https://github.com/BestChickCorea/pleroma/blob/main/CHANGELOG.md).
@@ -35,16 +37,16 @@ More in the [changelog](https://github.com/BestChickCorea/pleroma/blob/main/CHAN
 
 ### Tested on a computer, with this version
 
-* The engine: pitch, every patch over the keyboard, rhythms, scales, chords, progressions, the compressor and limiter, notes and latch,
+* The engine: pitch, every patch over the keyboard, rhythms, scales, chords, progressions, the compressor and limiter, fades, the echo's time, notes and latch,
   shedding, MIDI clock, one core against two bit for bit, and 3,000 random settings.
 * The panel, saving only in silence, a failed write, and power-off, in the simulator, twice: once with a clock that turns in the middle of a frame.
-* The update from 0.2.1: its stored scenes and settings, and a backup it made.
+* The update from 0.2.1 and from 0.3.0: their stored scenes and settings, and backups they made.
 * The controls over USB and the helper for Claude, against the firmware in the emulator. Their page, and the emulator, in Chrome.
 * The device build's own checks: size, RAM code, no software doubles, no 64-bit multiplies beside loads.
 
 ### Not yet tested on an FM-1
 
-- [ ] 0.3.0 itself: the update from 0.2.1, the load with a chord progression, the loudness
+- [ ] 0.4.0 itself: the update, the load with a chord progression and long releases, the loudness
 - [ ] Every key, knob and button by hand; pressure on the lowest 20 keys
 - [ ] A saved scene still there after a power-off, with no click or flash while it is written
 - [ ] The screen's colors: an older panel, and a newer one (GLO, SCREEN SPEED if it shows noise)

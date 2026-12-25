@@ -65,7 +65,7 @@ const reads = async (c, v = pl.get(c)) => (c.key === 'engines' ? engineNames(v) 
 const list = x => (Array.isArray(x) ? x : String(x).split(/[\s,+&]+/)).map(s => String(s).trim().toUpperCase()).filter(s => s && s !== 'AND');
 /* other words for some of them */
 const ALSO = { reverb: 'fx.space', room: 'fx.space', hall: 'fx.space', ambience: 'fx.space', delay: 'fx.echo', distortion: 'fx.drive', overdrive: 'fx.drive', saturation: 'fx.drive', bitcrush: 'fx.crush', bitcrusher: 'fx.crush', 'lo-fi': 'fx.crush',
-  compression: 'fx.compress', compressor: 'fx.compress', volume: 'level', loudness: 'level', bpm: 'rhythm.tempo', brightness: 'map.x', cutoff: 'map.x', noisiness: 'map.y', density: 'grain.rate', length: 'grain.stretch', sustain: 'grain.stretch',
+  compression: 'fx.compress', compressor: 'fx.compress', volume: 'level', loudness: 'level', bpm: 'rhythm.tempo', brightness: 'map.x', cutoff: 'map.x', noisiness: 'map.y', density: 'grain.rate', length: 'grain.stretch', sustain: 'grain.stretch', 'fade in': 'fade.attack', 'fade out': 'fade.release', 'delay time': 'fx.echo_time',
   chords: 'chords.progression', 'chord progression': 'chords.progression', chord: 'chords.type', root: 'notes.key' };
 function find(k) {
   const said = String(k).trim().toLowerCase(), key = ALSO[said] ?? said, c = pl.byKey.get(key) ?? pl.controls.find(q => q.label.toLowerCase() === key || q.key.replace(/^.*\./, '') === key);
@@ -140,7 +140,7 @@ const progression = () => (pl.byKey.has('chords.progression') ? pl.get('chords.p
 /* what a control needs before it is heard */
 function idle(c) {
   const r = pl.get('rhythm'), p = pl.get('pick'), g = progression(), need = {
-    'grain.rate': (r !== 0 && 'rhythm FREE') || (p === 3 && 'pick other than SMOOTH'), 'rhythm.tempo': !r && !g && 'rhythm GRID or EUCLID, or a chord progression', 'chords.each': !g && 'a chords.progression', 'chords.type': !g && 'a chords.progression', 'chords.voicing': !g && 'a chords.progression', 'notes.key': g && 'chords.progression OFF: with one, the lowest key held is the key', 'rhythm.step': !r && 'rhythm GRID or EUCLID', 'rhythm.swing': !r && 'rhythm GRID or EUCLID', 'euclid.accent': !r && 'rhythm GRID or EUCLID',
+    'grain.rate': (r !== 0 && 'rhythm FREE') || (p === 3 && 'pick other than SMOOTH'), 'rhythm.tempo': !r && !g && !(pl.get('fx.echo') && pl.byKey.has('fx.echo_time') && pl.get('fx.echo_time')) && 'rhythm GRID or EUCLID, a chord progression, or an fx.echo_time other than TAPE', 'fx.echo_time': !pl.get('fx.echo') && 'fx.echo above 0', 'chords.each': !g && 'a chords.progression', 'chords.type': !g && 'a chords.progression', 'chords.voicing': !g && 'a chords.progression', 'notes.key': g && 'chords.progression OFF: with one, the lowest key held is the key', 'rhythm.step': !r && 'rhythm GRID or EUCLID', 'rhythm.swing': !r && 'rhythm GRID or EUCLID', 'euclid.accent': !r && 'rhythm GRID or EUCLID',
     'euclid.steps': r !== 2 && 'rhythm EUCLID', 'euclid.hits': r !== 2 && 'rhythm EUCLID', 'euclid.rotate': r !== 2 && 'rhythm EUCLID', 'move.speed': !pl.get('move') && 'move ORBIT or WANDER', 'move.size': !pl.get('move') && 'move ORBIT or WANDER',
     'loop.change': p !== 0 && 'pick LOOP', 'map.scatter': p === 3 && 'pick other than SMOOTH', 'grain.stretch': p === 3 && 'pick other than SMOOTH' }[c.key];
   return need ? `${c.key} isn't heard now: it needs ${need}.` : '';

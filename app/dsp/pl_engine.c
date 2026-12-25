@@ -116,6 +116,7 @@ void pl_init(pl_t *e, pl_mem_t *m)
     e->last = NONE;
     e->cap = PL_NOTES;
     e->press = e->tune = 0.0f;
+    e->eb = 120.0f, e->et_l = 0.31f * PL_SR, e->et_r = 0.43f * PL_SR;
     e->c_gain = e->lim = e->need = e->squeeze = e->held_back = 1.0f;
     e->sm_ratio = 1.0f, e->sm_cut = 3000.0f;
     pl_scene_factory(0, &e->s);
@@ -149,7 +150,21 @@ uint32_t pl_gated(const pl_t *e)
         n += e->n[i].gate;
     return n;
 }
-int pl_quiet(const pl_t *e) { return e->silent > (uint32_t)(PL_SR * 0.6f) && e->q_r == e->q_w && !pl_gated(e); }
+int pl_quiet(const pl_t *e) { return e->silent > (uint32_t)(PL_SR * 0.6f) && e->q_r == e->q_w && !pl_alive(e); }
+uint32_t pl_alive(const pl_t *e)
+{
+    uint32_t i, n = 0;
+    for (i = 0; i < PL_NOTES; i++)
+        n += (e->n[i].gate | e->n[i].tail) != 0;
+    return n;
+}
+float pl_attack_s(uint32_t v) { return v ? 0.005f * fm_exp2f((float)(v - 1u) * (10.0f / 126.0f)) : 0.0f; }       /* .. 5 s */
+float pl_release_s(uint32_t v) { return 0.08f * fm_exp2f(((float)v - 20.0f) * (7.0f / 107.0f)); }                 /* 32 ms .. 10 s; 20: 80 ms */
+float pl_echo_beats(uint32_t v, int right)
+{
+    static const float B[TIMES] = {0.0f, 0.25f, 1.0f / 3.0f, 0.5f, 0.75f, 1.0f, 0.5f};
+    return right && v == TIME_PAIR ? 0.75f : B[v % TIMES];
+}
 
 /* ------------------------------------------------------- rhythm and pitch --- */
 float pl_free_rate(uint32_t v) { return 5.0f * fm_exp2f((float)v * (4.0f / 127.0f)); }
@@ -285,7 +300,7 @@ static void start(pl_t *e, voice_t *v, const micro_patch_t *p, float hz, float l
     float dec = decay_s(p->decay);
     uint32_t i;
     dec *= fm_exp2f(stretch * fm_log2f(fm_maxf(1.0f, len * 5.0f / dec)));       /* towards five times the grain: nearly level */
-    v->on = 1;
+    v->on = v->own = 1;
     v->engine = p->engine;
     v->from = (uint8_t)step;
     v->fade_at = 255u;
@@ -399,14 +414,55 @@ static void fire(pl_t *e, note_t *n, pick_t p, uint32_t step, float accent)
 }
 
 /* ------------------------------------------------------------------ notes --- */
-static void release(pl_t *e, note_t *n)
+#define REL_SHORT 110.0f                 /* 80 ms in control steps: up to here a note is simply faded out */
+static void cut(pl_t *e, note_t *n, float steps)
 {
-    const uint32_t i = (uint32_t)(n - e->n);
-    n->gate = n->held = n->pend = 0;
+    const uint32_t i = (uint32_t)(n - e->n), at[3] = {i * 2u, i * 2u + 1u, PL_GRAINV + i};
+    uint32_t k;
+    n->gate = n->held = n->pend = n->tail = 0;
     n->note = -1;
-    fade_out(&e->v[i * 2u], 0, 110.0f);                  /* 80 ms */
-    fade_out(&e->v[i * 2u + 1u], 0, 110.0f);
-    fade_out(&e->v[PL_GRAINV + i], 0, 110.0f);
+    for (k = 0; k < 3u; k++) {
+        voice_t *v = &e->v[at[k]];
+        fade_out(v, 0, steps);
+        if (v->own)                                      /* its place may be another note's in a moment: it keeps the loudness it has */
+            v->own = 0, v->swell[PL_STEPS - 1u] = n->amp;
+    }
+    n->x = n->amp = 0.0f;
+}
+static void release(pl_t *e, note_t *n)                  /* let go: RELEASE's time from here */
+{
+    const float steps = fm_floorf(pl_release_s(e->s.p[P_RELEASE]) * (PL_SR / (float)PL_STEP));
+    if (steps <= REL_SHORT) {
+        cut(e, n, steps);
+        return;
+    }
+    n->gate = n->held = 0;
+    n->tail = 1;                                         /* (its note and its clock go on) */
+}
+static void gate_on(note_t *n)                           /* from silence, or up again from where its tail is */
+{
+    n->x = n->tail ? fm_sqrtf(n->amp) : 0.0f;
+    n->gate = n->held = 1;
+    n->tail = n->pend = 0;
+}
+static int alive(const note_t *n) { return n->gate || n->tail; }
+static void swells(pl_t *e, uint32_t k)                  /* one control step of every note's fade */
+{
+    const float a = pl_attack_s(e->s.p[P_ATTACK]), down = fm_expf(-6.9f * STEP_S / pl_release_s(e->s.p[P_RELEASE]));
+    uint32_t i;
+    for (i = 0; i < PL_NOTES; i++) {
+        note_t *n = &e->n[i];
+        if (n->gate && n->x < 1.0f) {
+            const float up = a > STEP_S ? STEP_S / a : 1.0f;
+            n->x = fm_minf(1.0f, n->x + (n->x > 0.0f ? fm_minf(up, 0.15f) : up));
+            n->amp = n->x * n->x;
+        } else if (n->tail) {
+            n->amp *= down;
+            if (n->amp < 0.001f)
+                cut(e, n, 10.0f);
+        }
+        n->ev[k] = n->amp;
+    }
 }
 /* ---- the chords: with a progression on, the notes that sound are its chord's, not the keys' ---- */
 static uint32_t any_key(const pl_t *e) { return e->keys[0] | e->keys[1] | e->keys[2] | e->keys[3]; }
@@ -469,8 +525,7 @@ static void chord_set(pl_t *e)                           /* the notes that sound
         q->note = (int8_t)c[i];
         if (q->gate)
             continue;
-        q->gate = q->held = 1;
-        q->pend = 0;
+        gate_on(q);
         q->age = ++e->clock;
         q->clk = lead ? lead->clk : 1.0f;                /* (in step with the others) */
         q->step = lead ? lead->step : 0u;
@@ -503,7 +558,7 @@ static void prog_time(pl_t *e)                           /* is it time for the n
 {
     static const uint8_t NEXT[7][4] = {{3, 4, 5, 1}, {4, 4, 3, 0}, {5, 3, 5, 0}, {0, 4, 1, 5}, {0, 0, 5, 3}, {3, 1, 4, 2}, {0, 0, 2, 5}};    /* DRIFT: where a chord likes to go */
     const float len = (float)(48u << e->s.p[P_EACH]);
-    if (!e->prog || e->pg_pos < len)
+    if (!e->prog || e->pg_pos < len || !pl_gated(e))     /* (let go, the last chord dies away as it is) */
         return;
     e->pg_pos = e->pg_pos - len < len ? e->pg_pos - len : 0.0f;
     e->pg_i++;                                           /* (chord_set takes it round) */
@@ -532,17 +587,22 @@ static void plain_on(pl_t *e, uint32_t note)
             e->n[i].held = 1;
             return;
         }
-    for (i = 0; i < e->cap && !n; i++)
-        if (!e->n[i].gate)
+    for (i = 0; i < e->cap && !n; i++)                   /* the same key again, while it dies away: up from there */
+        if (e->n[i].tail && e->n[i].note == (int8_t)note)
             n = &e->n[i];
-    for (i = 0; i < e->cap && (!n || n->gate); i++)      /* the oldest gives way */
+    for (i = 0; i < e->cap && !n; i++)
+        if (!alive(&e->n[i]))
+            n = &e->n[i];
+    for (i = 0; i < e->cap && (!n || !n->tail || n->note != (int8_t)note); i++)          /* no place: the faintest tail's */
+        if (e->n[i].tail && (!n || (n->tail && e->n[i].amp < n->amp)))
+            n = &e->n[i];
+    for (i = 0; i < e->cap && (!n || n->gate); i++)      /* nor that: the oldest gives way */
         if (!n || (n->gate && (int32_t)(e->n[i].age - n->age) < 0))
             n = &e->n[i];
-    if (n->gate)
-        release(e, n);
+    if (alive(n) && !(n->tail && n->note == (int8_t)note))
+        cut(e, n, REL_SHORT);
     n->note = (int8_t)note;
-    n->gate = n->held = 1;
-    n->pend = 0;
+    gate_on(n);
     n->age = ++e->clock;
     n->clk = 1.0f;
     n->step = 0;
@@ -611,6 +671,14 @@ void pl_all_off(pl_t *e)
     for (i = 0; i < PL_NOTES; i++)
         if (e->n[i].gate)
             release(e, &e->n[i]);
+}
+void pl_all_cut(pl_t *e)
+{
+    uint32_t i;
+    pl_all_off(e);
+    for (i = 0; i < PL_NOTES; i++)
+        if (e->n[i].tail)
+            cut(e, &e->n[i], REL_SHORT);
 }
 void pl_midi_clock(pl_t *e, uint32_t st)
 {
@@ -714,7 +782,7 @@ static void smooth(pl_t *e)                              /* the steady voice's s
     for (i = 0; i < PL_NOTES; i++) {
         voice_t *v = &e->v[PL_GRAINV + i];
         const note_t *n = &e->n[i];
-        if (n->gate && !v->on) {
+        if (alive(n) && !v->on) {
             static const micro_patch_t STEADY = {0, 0, ENG_FM, 0, 0, 0, 0, 1, 0, 255, 200, 1};
             v->fade_d = 0.0f;
             start(e, v, &STEADY, note_hz(e, grain_note(e, (uint32_t)n->note, 0)), 1.0f, 1.0f, 1.0f, ((float)(int32_t)i - 1.5f) * 0.3f, 0);
@@ -722,7 +790,7 @@ static void smooth(pl_t *e)                              /* the steady voice's s
         }
         if (!v->on)
             continue;
-        if (n->gate)
+        if (alive(n))
             v->hz = note_hz(e, grain_note(e, (uint32_t)n->note, 0));
         v->ratio = e->sm_ratio, v->fb = e->sm_fb, v->gain = e->sm_gain * 0.55f;
         v->fold = e->sm_fold * fm_minf(1.0f, 700.0f / v->hz);
@@ -744,7 +812,7 @@ void pl_begin(pl_t *e)
     }
     if (e->panic) {
         e->panic = 0;
-        pl_all_off(e);
+        pl_all_cut(e);
         for (i = 0; i < PL_VOICES; i++)
             e->v[i].on = 0, e->v[i].fade_d = 0.0f, e->v[i].fade_at = 255u;
         for (i = 0; i < PL_ECHO; i++)
@@ -779,8 +847,11 @@ void pl_begin(pl_t *e)
         for (i = 0; i < PL_NOTES; i++)
             if (e->n[i].gate && (!old || (int32_t)(e->n[i].age - old->age) < 0))
                 old = &e->n[i];
+        for (i = 0; i < PL_NOTES; i++)
+            if (e->n[i].tail)                            /* (what only dies away goes first) */
+                cut(e, &e->n[i], REL_SHORT);
         if (old && pl_gated(e) > e->cap)
-            release(e, old);
+            cut(e, old, REL_SHORT);
     } else if (e->cap < PL_NOTES && pl_quiet(e)) {
         e->cap = PL_NOTES;
     }
@@ -802,6 +873,7 @@ void pl_begin(pl_t *e)
         float accent;
         uint32_t at;
         move(e);
+        swells(e, k);
         for (i = 0; i < PL_NOTES; i++)
             if (e->n[i].pend && !e->v[i * 2u + (e->n[i].cur ^ 1u)].on) {
                 const pick_t p = {e->n[i].pend_i, e->n[i].pend_st};
@@ -811,7 +883,7 @@ void pl_begin(pl_t *e)
             prog_time(e);
             e->pg_pos += e->bpm * (48.0f / 60.0f) * STEP_S;
         }
-        if (steady || !pl_gated(e))
+        if (steady || !pl_alive(e))
             continue;
         if (!e->s.p[P_CLOCKS]) {
             if (tick(e, &e->clk, &e->step, rate, &at)) {
@@ -823,18 +895,18 @@ void pl_begin(pl_t *e)
                 if (sounds(e, at, 0, &accent)) {
                     const pick_t p = choose(e, &e->last, e->recent, &e->nrec, at);
                     for (i = 0; i < PL_NOTES; i++)
-                        if (e->n[i].gate)
+                        if (alive(&e->n[i]))
                             fire(e, &e->n[i], p, k, accent);
                 }
             }
         } else {                                         /* each note its own: a little off in FREE, turned in EUCLID */
             const int free_ = e->s.p[P_RHYTHM] == RHY_FREE;
             uint32_t lead = 0;
-            while (lead < PL_NOTES - 1u && !e->n[lead].gate)
+            while (lead < PL_NOTES - 1u && !alive(&e->n[lead]))
                 lead++;
             for (i = 0; i < PL_NOTES; i++) {
                 note_t *q = &e->n[i];
-                if (!q->gate || !tick(e, &q->clk, &q->step, free_ ? rate * OWN[i] : rate, &at))
+                if (!alive(q) || !tick(e, &q->clk, &q->step, free_ ? rate * OWN[i] : rate, &at))
                     continue;
                 if (i == lead && !free_) {
                     prog_time(e);
@@ -860,6 +932,12 @@ void pl_begin(pl_t *e)
         if (e->v[i].on) {
             k = n++ & 1u;
             e->deal[k][e->ndeal[k]++] = (uint8_t)i;
+            if (e->v[i].own)
+                for (k = 0; k < PL_STEPS; k++)
+                    e->v[i].swell[k] = e->n[i < PL_GRAINV ? i / 2u : i - PL_GRAINV].ev[k];
+            else
+                for (k = 0; k + 1u < PL_STEPS; k++)
+                    e->v[i].swell[k] = e->v[i].swell[PL_STEPS - 1u];
         }
     e->frames += PL_BLOCK;
 }
@@ -982,7 +1060,7 @@ RAM_CODE static void voice_block(pl_mem_t *restrict m, voice_t *restrict v, floa
                 fade_to = 0.0f;
         }
         amp = v->amp;
-        to = v->env * v->gain * fade_to;                 /* the first step ramps up from nothing: 0.7 ms */
+        to = v->env * v->gain * fade_to * v->swell[k];                /* the first step ramps up from nothing: 0.7 ms */
         d = (to - amp) * (1.0f / (float)PL_STEP);
         for (i = 0; i < PL_STEP; i++) {
             float o;
@@ -1142,6 +1220,27 @@ RAM_CODE static void finish(pl_t *restrict e, float lvl)
     }
     e->ox = x1, e->oy = y1, e->dx = fm_flush(a), e->dy = fm_flush(b), e->m_lvl = lvl;
 }
+/* where the echo's two heads are to be. They glide there, as a tape's would. A MIDI clock's tempo trembles by half a
+ * percent: only a change over 1.2 % moves them */
+static float echo_to(const pl_t *e, int right)
+{
+    const float beats = pl_echo_beats(e->s.p[P_ECHOTIME], right);
+    float t = beats * 60.0f * PL_SR / e->eb;
+    if (beats <= 0.0f)
+        return (right ? 0.43f : 0.31f) * PL_SR;
+    while (t > (float)PL_ECHO - 400.0f)                  /* (the wobble needs 195 more) */
+        t *= 0.5f;
+    return t;
+}
+static void echo_time(pl_t *e)
+{
+    float l, r;
+    if (!clocked(e) || fm_fabsf(e->bpm - e->eb) > 0.012f * e->eb)
+        e->eb = e->bpm;
+    l = echo_to(e, 0) - e->et_l, r = echo_to(e, 1) - e->et_r;
+    e->et_l += fm_fabsf(l) < 0.05f ? l : l * 0.03f;      /* some 100 ms */
+    e->et_r += fm_fabsf(r) < 0.05f ? r : r * 0.03f;
+}
 void pl_end(pl_t *e)
 {
     const uint8_t *p = e->s.p;
@@ -1161,12 +1260,15 @@ void pl_end(pl_t *e)
     }
     if (p[P_ECHO] && e->fx_idle < 255u) {
         const float a = (float)p[P_ECHO] * (1.0f / 127.0f), md = PL_SR * (0.0004f + 0.004f * a), per = (float)PL_BLOCK / PL_SR;
-        const float t0 = 0.31f * PL_SR + md * fm_sin_turns(e->lo1), u0 = 0.43f * PL_SR + md * fm_sin_turns(e->lo2);
+        const float was_l = e->et_l, was_r = e->et_r, s0 = fm_sin_turns(e->lo1), s1 = fm_sin_turns(e->lo2);
+        float t0, u0;
+        echo_time(e);
         e->lo1 += 0.7f * per, e->lo2 += 0.96f * per;
         if (e->lo1 >= 1.0f) e->lo1 -= 1.0f;
         if (e->lo2 >= 1.0f) e->lo2 -= 1.0f;
-        FAR(fx_echo)(e, a, t0, u0, (0.31f * PL_SR + md * fm_sin_turns(e->lo1) - t0) * (1.0f / (float)PL_BLOCK),
-                     (0.43f * PL_SR + md * fm_sin_turns(e->lo2) - u0) * (1.0f / (float)PL_BLOCK));
+        t0 = was_l + md * s0, u0 = was_r + md * s1;
+        FAR(fx_echo)(e, a, t0, u0, (e->et_l + md * fm_sin_turns(e->lo1) - t0) * (1.0f / (float)PL_BLOCK),
+                     (e->et_r + md * fm_sin_turns(e->lo2) - u0) * (1.0f / (float)PL_BLOCK));
     }
     if (p[P_SPACE] && e->fx_idle < 255u)
         FAR(fx_space)(e, (float)p[P_SPACE] * (1.0f / 127.0f));
@@ -1204,6 +1306,8 @@ void pl_render_patch(pl_t *e, const micro_patch_t *p, float hz, float len, float
     v->fade_d = 0.0f;
     v->rng = 0x9E3779B9u;
     start(e, v, p, hz, len, stretch, 1.0f, -1.0f, 0);
+    for (i = 0; i < PL_STEPS; i++)
+        v->swell[i] = 1.0f;
     v->pl = 1.0f;
     for (i = 0; i + PL_BLOCK <= n; i += PL_BLOCK) {
         for (k = 0; k < PL_BLOCK; k++)

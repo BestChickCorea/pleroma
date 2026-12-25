@@ -6,7 +6,7 @@
 
 #define APP_NAME "PLEROMA"
 #ifndef APP_VERSION                      /* the one place for the version. X.Y.Z, or X.Y.Z-beta, is a release; -dev is not */
-#define APP_VERSION "0.3.0-beta"
+#define APP_VERSION "0.4.0-beta"
 #endif
 #define APP_SPLASH_RGB RGB(126, 232, 160)
 #define APP_BLOCK 128u                   /* 2.9 ms, the engine's block */
@@ -20,7 +20,7 @@ enum { OBJ_SCENES, OBJ_SETTINGS, OBJ_PANEL, OBJ_NOBJ };          /* U01-U16, the
 
 #define APP_BACKUP_OBJS {OBJ_SCENES, OBJ_SETTINGS}
 #define APP_BACKUP_MAGIC 0x31524C50u     /* "PLR1" */
-#define APP_BACKUP_VERSION 2u            /* 2: scenes of 80 bytes (0.3.0). A backup of version 1 restores, and is brought over */
+#define APP_BACKUP_VERSION 3u            /* scenes of 96 bytes; 2: 80 (0.3.0), 1: 64. The older ones restore, and are brought over */
 #define APP_BACKUP_VERSION_MIN 1u
 #define APP_BACKUP_WHAT "replaces all U scenes"
 int app_backup_playing(void);

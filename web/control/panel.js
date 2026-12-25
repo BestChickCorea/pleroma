@@ -28,12 +28,13 @@ const ENGINES = [['FM', 'Metal, bells, bass'], ['Wavetable', 'The shapes you lig
 const CARDS = [
   ['Movement', 2, ['move', 'move.speed', 'move.size']],
   ['Grains', 1, ['grain.stretch', 'loop.change', 'grain.clocks', 'map.pressure']],
+  ['Fades', 12, ['fade.attack', 'fade.release']],
   ['Rhythm', 3, ['rhythm', 'rhythm.tempo', 'rhythm.step', 'rhythm.swing']],
   ['Pattern', 4, ['euclid.steps', 'euclid.hits', 'euclid.rotate', 'euclid.accent']],
   ['Chords', 10, ['chords.progression', 'chords.each', 'chords.type', 'chords.voicing']],
   ['Notes', 5, ['notes.key', 'notes.scale', 'notes.spread', 'notes.transpose']],
   ['Effects', 6, ['fx.drive', 'fx.crush', 'fx.echo', 'fx.space']],
-  ['Levels', 11, ['fx.compress']],
+  ['Levels and echo time', 11, ['fx.compress', 'fx.echo_time']],
   ['Settings', 9, SNAP.controls.filter(c => c.scope).map(c => c.key)]];
 const FRONT = ['pick', 'map.x', 'map.y', 'grain.rate', 'map.scatter'];
 
@@ -261,7 +262,7 @@ function after() { cursor(); drawSteps(); useful(); }
 /* what does nothing just now is quieter, and says why in its place's title */
 function useful() {
   const r = at('rhythm'), p = at('pick');
-  const off = { 'grain.rate': r !== 0 || p === 3, 'rhythm.tempo': !r && !at('chords.progression'), 'chords.each': !at('chords.progression'), 'chords.type': !at('chords.progression'), 'chords.voicing': !at('chords.progression'), 'notes.key': !!at('chords.progression'), 'rhythm.step': !r, 'rhythm.swing': !r, 'euclid.steps': r !== 2, 'euclid.hits': r !== 2, 'euclid.rotate': r !== 2, 'euclid.accent': !r,
+  const off = { 'grain.rate': r !== 0 || p === 3, 'rhythm.tempo': !r && !at('chords.progression') && !(at('fx.echo') && at('fx.echo_time')), 'fx.echo_time': !at('fx.echo'), 'chords.each': !at('chords.progression'), 'chords.type': !at('chords.progression'), 'chords.voicing': !at('chords.progression'), 'notes.key': !!at('chords.progression'), 'rhythm.step': !r, 'rhythm.swing': !r, 'euclid.steps': r !== 2, 'euclid.hits': r !== 2, 'euclid.rotate': r !== 2, 'euclid.accent': !r,
     'move.speed': !at('move'), 'move.size': !at('move'), 'loop.change': p !== 0, 'map.scatter': p === 3, 'grain.stretch': p === 3 };
   for (const [k, v] of Object.entries(off)) root.querySelector(`[data-key="${k}"]`)?.classList.toggle('unused', v);
 }

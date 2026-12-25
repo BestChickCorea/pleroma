@@ -306,6 +306,7 @@ int main(int argc, char **argv)
             for (t = 48; t < 56; t++) pl_note_off(&e, t);
             e.latch = 0; pl_block(&e); pl_block(&e);
             OK(!pl_gated(&e) && !e.nsrc, "%u notes hang after %u turns", pl_gated(&e), k);
+            if (k % 200 == 199) { for (i = 0; i < pl_release_s(e.s.p[P_RELEASE]) * 345 + 5; i++) pl_block(&e); OK(!pl_alive(&e), "a tail hangs"); e.s.p[P_RELEASE] = (uint8_t)(rand() % 90), e.s.p[P_ATTACK] = (uint8_t)(rand() % 90); }
         }
     }
     /* the limiter: never over its ceiling, whatever comes, and no change to what is under it. The compressor evens out */
@@ -338,9 +339,76 @@ int main(int argc, char **argv)
         uint8_t b[SCENE_V1_SIZE];
         scene_t now, f;
         pl_scene_factory(6, &f);
-        OK(pl_scene_from_v1(V1, &now) && !memcmp(now.p, f.p, SCENE_V1_P) && !memcmp(now.waves, f.waves, 16) && !memcmp(now.name, f.name, PL_NAME), "an old scene is not what it was");
-        OK(now.p[P_COMPRESS] == 0 && now.p[P_PROG] == 0 && now.version == 2, "an old scene has a new sound");
-        for (i = 0; i < SCENE_V1_SIZE; i++) { memcpy(b, V1, sizeof b); b[i] ^= 4; OK(!pl_scene_from_v1(b, &now), "byte %u damaged, and taken", i); }
+        OK(pl_scene_from_old(V1, SCENE_V1_SIZE, &now) && !memcmp(now.p, f.p, 30) && !memcmp(now.waves, f.waves, 16) && !memcmp(now.name, f.name, PL_NAME), "an old scene is not what it was");
+        OK(now.p[P_COMPRESS] == 0 && now.p[P_PROG] == 0 && now.version == 3 && now.p[P_RELEASE] == 20 && now.p[P_ATTACK] == 0 && now.p[P_ECHOTIME] == 0, "an old scene has a new sound");
+        for (i = 0; i < SCENE_V1_SIZE; i++) { memcpy(b, V1, sizeof b); b[i] ^= 4; OK(!pl_scene_from_old(b, SCENE_V1_SIZE, &now), "byte %u damaged, and taken", i); }
+    }
+    /* a note's fades: as long as they say, its grains going on to the end, in every way of picking and with either clock */
+    for (k = 0; k < 4 * 2 * 3; k++) for (s = 0; s < 3; s++) {
+        static const uint8_t A[3] = {40, 80, 110}, R[3] = {30, 70, 100};
+        const float up = pl_attack_s(A[s]), down = pl_release_s(R[s]);
+        uint32_t half = 0, full = 0, end = 0, hits;
+        plain();
+        e.s.p[P_PICK] = (uint8_t)(k % 4), e.s.p[P_CLOCKS] = (uint8_t)(k / 4 % 2), e.s.p[P_RHYTHM] = (uint8_t)(k / 8), e.s.p[P_RATE] = 60;
+        e.s.p[P_ATTACK] = A[s], e.s.p[P_RELEASE] = R[s];
+        pl_note_on(&e, 60);
+        for (i = 1; !full && i < 9000; i++) { pl_block(&e); if (!half && e.n[0].amp >= .25f) half = i; if (e.n[0].amp >= 1) full = i; }
+        OK(fabs(full * 128 / PL_SR - up) < .004 + up * .01 && fabs(half * 128 / PL_SR - up / 2) < .004 + up * .01, "attack %.3f s took %.3f, half %.3f", up, full * 128 / PL_SR, half * 128 / PL_SR);
+        pl_note_off(&e, 60);
+        OK(!pl_gated(&e) && pl_alive(&e) == 1 && !pl_quiet(&e), "a tail does not begin");
+        hits = e.hits;
+        for (i = 1; !end && i < 9000; i++) { pl_block(&e); if (!pl_alive(&e)) end = i; }
+        OK(fabs(end * 128 / PL_SR - down) < .01 + down * .01, "release %.3f s took %.3f", down, end * 128 / PL_SR);
+        OK(k % 4 == PICK_SMOOTH || down < .3f || (e.hits - hits) + 1 > down * (k / 8 == RHY_EUCLID ? 3 : 6), "its grains stop: %u in %.1f s", e.hits - hits, down);
+        for (i = 0; i < 900; i++) pl_block(&e);
+        OK(pl_quiet(&e), "not quiet after a release");
+    }
+    /* taking a dying note's place, and pressing it again, makes no click: no step larger than the steady sound's own */
+    for (k = 0; k < 6; k++) {
+        float most = 0, base = 0, last = 0;
+        plain();
+        e.s.p[P_PICK] = PICK_SMOOTH, e.s.p[P_X] = 30, e.s.p[P_Y] = 20, e.s.p[P_RELEASE] = 90, e.s.p[P_ATTACK] = k & 1 ? 60 : 0, e.s.p[P_COMPRESS] = 0, e.s.p[P_LEVEL] = 40;
+        for (t = 0; t < 4; t++) pl_note_on(&e, 48 + t);
+        for (i = 0; i < 6000; i++) {
+            if (i > 1200 && i % 200 == 0) for (t = 0; t < 4; t++) pl_note_off(&e, 48 + (i - 1) / 200 % 2 * (k / 2) + t);
+            if (i > 1200 && i % 200 == 20) for (t = 0; t < 4; t++) pl_note_on(&e, 48 + (i / 200) % 2 * (k / 2) + t);
+            pl_block(&e);
+            for (t = 0; t < PL_BLOCK; t++) { const float d = fabsf(e.l[t] - last); last = e.l[t]; if (i > 900 && i < 1200) base = fmaxf(base, d); if (i > 1200) most = fmaxf(most, d); }
+        }
+        OK(most < base * 1.6f, "case %u: a step of %.4f, %.4f while steady", k, most, base);
+    }
+    /* six keys with long tails: four sound, the new ones always do, and the faintest gives way */
+    plain();
+    e.s.p[P_RELEASE] = 110;
+    for (t = 0; t < 4; t++) { pl_note_on(&e, 50 + t); for (i = 0; i < 30; i++) pl_block(&e); pl_note_off(&e, 50 + t); for (i = 0; i < 100; i++) pl_block(&e); }
+    OK(pl_alive(&e) == 4 && !pl_gated(&e), "%u tails", pl_alive(&e));
+    pl_note_on(&e, 60);
+    for (s = t = 0; t < 4; t++) s |= e.n[t].note == 50 ? 1u : e.n[t].note == 60 && e.n[t].gate ? 2u : 0u;
+    OK(s == 2 && pl_alive(&e) == 4, "the first to go was not the faintest");
+    e.panic = 1; pl_block(&e); pl_block(&e); OK(!pl_alive(&e), "silence leaves a tail");
+    /* the echo comes when it says, left and right, at any tempo */
+    for (k = 0; k < TIMES; k++) for (s = 40; s <= 240; s += 25) {
+        uint32_t side, at[2] = {0, 0}, seen = 0;
+        plain();
+        e.s.p[P_ECHO] = 90, e.s.p[P_ECHOTIME] = (uint8_t)k, e.s.p[P_TEMPO] = (uint8_t)s, e.s.p[P_LEVEL] = 100, e.s.p[P_COMPRESS] = 0;
+        for (i = 0; i < 800; i++) { pl_begin(&e); e.fx_idle = 0; pl_voices(&e, 0); pl_voices(&e, 1); pl_end(&e); }      /* (it glides there) */
+        for (i = 0; i < 340; i++) {
+            float top[2] = {0, 0};
+            pl_begin(&e); pl_voices(&e, 0); pl_voices(&e, 1);
+            if (!i) e.bus[0][0][0] = e.bus[0][1][0] = 1;
+            e.fx_idle = 0;
+            pl_end(&e);
+            for (side = 0; side < 2; side++) for (t = 0; t < PL_BLOCK; t++) {
+                const float v = fabsf(side ? e.r[t] : e.l[t]);
+                if (i > 2 && !at[side] && v > .05f) at[side] = i * PL_BLOCK + t - PL_STEP, seen++;
+                top[side] = fmaxf(top[side], v);
+            }
+        }
+        for (side = 0; side < 2; side++) {
+            double want = k ? pl_echo_beats(k, (int)side) * 60.0 / s : side ? .43 : .31;
+            while (k && want > (PL_ECHO - 400) / PL_SR) want /= 2;
+            OK(fabs(at[side] / PL_SR - want) < .006, "echo time %u at %u BPM, side %u: %.3f s, not %.3f", k, s, side, at[side] / PL_SR, want);
+        }
     }
     /* anything at all: 3,000 random settings, with notes and scenes coming and going */
     pl_init(&e, &m);

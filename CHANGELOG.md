@@ -2,7 +2,30 @@
 
 Changes to Pleroma, newest first. Each release's own notes are in [docs/release-notes.md](docs/release-notes.md).
 
-## 0.3.0-beta - 2026-12-24
+## 0.4.0-beta - 2026-12-24
+
+### Added
+
+- **ATTACK and RELEASE**, on a second ENV page: up to 5 s in and 10 s out. A note let go keeps its grains coming while it dies
+  away. A new note takes a free place, then the faintest dying one's, then the oldest held one's.
+- **ECHO TIME**, on the second FX page: 1/16 to 1/4 at the tempo (the MIDI clock's too), or TAPE, as it always was. The echo's
+  memory is 835 ms a side, not 557. A time that does not fit halves.
+- Over USB: `fade.attack`, `fade.release`, `fx.echo_time`.
+
+### Changed
+
+- Six of the built-in scenes have fades now (GLASS RAIN, CHOIR SWARM, BOWED METAL, SLOW BREATH, SMOOTH ORBIT, FULLNESS), and in the
+  seven with a rhythm the echo keeps time. With NONE, 80 MS and TAPE the sound is 0.3.0's bit for bit.
+- A scene is stored in 96 bytes and says how many parameters it holds, so later ones need no new size. Scenes and backups of
+  0.3.0 and before are brought over and sound as they did.
+- MIDI's All Notes Off lets go, with the release; All Sound Off is at once.
+
+### Tests
+
+- The time of every fade, in every way of picking and rhythm; places taken without a click; the echo's time on each side at nine
+  tempos; an update from 0.3.0 as well.
+
+## 0.3.0-beta - 2026-12-24 (not released)
 
 ### Added
 

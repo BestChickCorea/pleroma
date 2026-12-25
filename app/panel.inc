@@ -231,7 +231,7 @@ static void turn(uint32_t enc, int32_t e)
 /* ---- buttons ---- */
 static void go(uint8_t page)
 {
-    static const char *const SAY[NPAGES] = {"MAP", "GRAIN", "MOVEMENT", "RHYTHM", "PATTERN", "NOTES", "EFFECTS", "ENGINES", "WAVETABLES", "SETTINGS", "CHORDS", "LEVELS"};
+    static const char *const SAY[NPAGES] = {"MAP", "GRAIN", "MOVEMENT", "RHYTHM", "PATTERN", "NOTES", "EFFECTS", "ENGINES", "WAVETABLES", "SETTINGS", "CHORDS", "LEVELS AND ECHO TIME", "FADES"};
     ui.page = page;
     ui.saving = 0;
     ui.touched = NONE;
@@ -264,7 +264,7 @@ static void tap(void)                    /* SEL + PLAY: tap the tempo, two taps 
         set_param(P_TEMPO, (int32_t)(60000u / dt));
     }
     put(put_n(put(t, "TEMPO "), cur.p[P_TEMPO]), " BPM");
-    app_say(t, cur.p[P_RHYTHM] || cur.p[P_PROG] ? "TAP IN TIME" : "HEARD IN GRID AND EUCLID");
+    app_say(t, cur.p[P_RHYTHM] || cur.p[P_PROG] || cur.p[P_ECHOTIME] ? "TAP IN TIME" : "HEARD IN GRID AND EUCLID");
 }
 static void press(uint32_t b, uint32_t held)
 {
@@ -274,7 +274,7 @@ static void press(uint32_t b, uint32_t held)
     switch (b) {
     case B_SEL: ui.sel_down = 1; break;
     case B_HOME: go(PG_MAP); break;
-    case B_ENV: go(PG_GRAIN); break;
+    case B_ENV: go(ui.page == PG_GRAIN ? PG_FADE : PG_GRAIN); break;
     case B_LFO: go(PG_MOVE); break;
     case B_ARP:
         if (!sh) {
@@ -428,7 +428,7 @@ static void input(void)
 
 static void lights(uint32_t now)
 {
-    static const uint8_t B[NPAGES] = {B_HOME, B_ENV, B_LFO, B_ARP, B_ARP, B_SEQ, B_FX, B_EDIT, B_EDIT, B_GLO, B_ARP, B_FX};
+    static const uint8_t B[NPAGES] = {B_HOME, B_ENV, B_LFO, B_ARP, B_ARP, B_SEQ, B_FX, B_EDIT, B_EDIT, B_GLO, B_ARP, B_FX, B_ENV};
     uint32_t lit = ui.btn | 1u << B[ui.page], keys = ui.keys, i;
     (void)now;
     if (ui.play)

@@ -18,6 +18,13 @@ shot screen-move.png
 tap ENV
 wait 300
 shot screen-grain.png
+tap ENV
+turn K1 9
+wait 200
+turn K1 9
+turn K2 12
+wait 1800
+shot screen-fades.png
 turn SELECT 6
 wait 600
 tap ARP

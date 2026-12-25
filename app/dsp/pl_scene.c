@@ -1,6 +1,9 @@
 /* SPDX-License-Identifier: MPL-2.0 */
 /* Pleroma: every parameter in one table, how each value reads, the scales and the 16 scenes built in. */
 #include "pl_engine.h"
+#define PL_REL_OLD 20                    /* 80 ms: every note's, before there was a RELEASE */
+#define SCENE_NP_MIN 38u                  /* version 3 began with so many */
+_Static_assert(P_N <= PL_PMAX && sizeof(scene_t) == 96u, "a scene's room");
 
 const param_t PARAM[P_N] = {
     [P_X] = {"DARK-BRIGHT", "Where on the map: left is dark, right is bright.", 0, 255, 128},
@@ -38,6 +41,9 @@ const param_t PARAM[P_N] = {
     [P_CHORD] = {"CHORD", "How rich each chord is.", 0, CHORDS - 1, 0},
     [P_VOICING] = {"VOICING", "SMOOTH moves each note as little as it can. WIDE spreads out. BLOCK slides whole.", 0, VOICINGS - 1, 0},
     [P_COMPRESS] = {"COMPRESS", "Evens out loud and quiet. The limiter after it is always on.", 0, 100, 50},
+    [P_ATTACK] = {"ATTACK", "How long a note takes to swell to its full loudness.", 0, 127, 0},
+    [P_RELEASE] = {"RELEASE", "How long it goes on after you let go, its grains and all.", 0, 127, PL_REL_OLD},
+    [P_ECHOTIME] = {"ECHO TIME", "TAPE is free. The others keep to TEMPO; when it is slow, the long ones halve.", 0, TIMES - 1, 0},
 };
 
 const struct pl_scale SCALES[PL_SCALES] = {
@@ -116,13 +122,21 @@ static char *num(char *d, int32_t v)
     *d = 0;
     return d;
 }
+static void secs(char *t, float s)
+{
+    const int32_t ms = (int32_t)(s * 1000.0f + 0.5f), tenths = (int32_t)(s * 10.0f + 0.5f);
+    if (ms < 995) { put(num(t, ms < 100 ? ms : (ms + 5) / 10 * 10), " MS"); return; }
+    t = num(t, tenths / 10);
+    *t++ = '.';
+    put(num(t, tenths % 10), " S");
+}
 void pl_param_text(const scene_t *s, uint32_t id, char *t)
 {
     static const char *const PICK[PICKS] = {"LOOP", "CHAIN", "SCATTER", "SMOOTH"}, *const MOVE[MOVES] = {"OFF", "ORBIT", "WANDER"},
         *const RHY[RHYTHMS] = {"FREE", "GRID", "EUCLID"}, *const DIV[9] = {"1/4", "1/4T", "1/8", "1/8T", "1/16", "1/16T", "1/32", "1/32T", "1/64"},
         *const KEY[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"},
         *const EACH[5] = {"1 BEAT", "2 BEATS", "1 BAR", "2 BARS", "4 BARS"}, *const CHORD[CHORDS] = {"TRIAD", "SEVENTH", "NINTH", "SUS", "FIFTH"},
-        *const VOICING[VOICINGS] = {"SMOOTH", "WIDE", "BLOCK"};
+        *const TIME[TIMES] = {"TAPE", "1/16", "1/8T", "1/8", "1/8 DOT", "1/4", "1/8+DOT"}, *const VOICING[VOICINGS] = {"SMOOTH", "WIDE", "BLOCK"};
     const int32_t v = s->p[id];
     switch (id) {
     case P_PICK: put(t, PICK[v % PICKS]); break;
@@ -138,6 +152,9 @@ void pl_param_text(const scene_t *s, uint32_t id, char *t)
     case P_EACH: put(t, EACH[v % 5]); break;
     case P_CHORD: put(t, CHORD[v % CHORDS]); break;
     case P_VOICING: put(t, VOICING[v % VOICINGS]); break;
+    case P_ATTACK: if (v) secs(t, pl_attack_s((uint32_t)v)); else put(t, "NONE"); break;
+    case P_RELEASE: secs(t, pl_release_s((uint32_t)v)); break;
+    case P_ECHOTIME: put(t, TIME[v % TIMES]); break;
     case P_COMPRESS: if (v) put(num(t, v), "%"); else put(t, "OFF"); break;
     case P_CHANGE: case P_SWING: case P_ACCENT: put(num(t, v), "%"); break;
     case P_SPREAD: if (v) put(num(put(t, "+"), v), " ST"); else put(t, "NONE"); break;
@@ -153,21 +170,21 @@ typedef struct { const char *name; uint16_t fam; uint8_t set[40]; } fact_t;
 #define E(f, w, p, n, v) ((f) | (w) << 1 | (p) << 2 | (n) << 3 | (v) << 4)
 static const fact_t FACT[PL_NSCENES] = {
     {"FIRST LIGHT", 0xFFFF, {P_X, 120, P_Y, 90, P_RATE, 28, P_SCATTER, 55, P_STRETCH, 45, P_CHANGE, 8, P_ECHO, 45, P_SPACE, 45, P_SPREAD, 12, P_SCALE, 8, P_LEVEL, 112, 255}},
-    {"MOSAIC GROOVE", 0xFFFF, {P_X, 120, P_Y, 130, P_RHYTHM, 1, P_TEMPO, 112, P_SCATTER, 60, P_STRETCH, 25, P_CHANGE, 6, P_DRIVE, 20, P_ECHO, 38, P_SPACE, 25, P_ACCENT, 45, P_LEVEL, 127, 255}},
-    {"GLASS RAIN", 0x0068, {P_X, 190, P_Y, 70, P_RATE, 47, P_SCATTER, 55, P_PICK, 2, P_MOVE, 2, P_CLOCKS, 1, P_STRETCH, 12, P_ENGINES, E(1, 1, 1, 0, 0), P_ECHO, 57, P_SPACE, 75, P_SPREAD, 24, P_SCALE, 9, 255}},
-    {"CHOIR SWARM", 0x0018, {P_X, 90, P_Y, 80, P_RATE, 75, P_SCATTER, 36, P_PICK, 1, P_MOVE, 1, P_SPEED, 15, P_CLOCKS, 1, P_STRETCH, 120, P_ENGINES, E(0, 1, 0, 0, 1), P_ECHO, 25, P_SPACE, 90, P_LEVEL, 80, 255}},
-    {"BROKEN RADIO", 0xC000, {P_X, 170, P_Y, 190, P_RHYTHM, 2, P_TEMPO, 96, P_HITS, 9, P_SCATTER, 85, P_MOVE, 2, P_SPEED, 65, P_STRETCH, 32, P_CHANGE, 30, P_ENGINES, E(1, 1, 0, 1, 1), P_DRIVE, 70, P_CRUSH, 70, P_ECHO, 45, P_SPACE, 12, P_LEVEL, 122, 255}},
-    {"BOWED METAL", 0xFFFF, {P_X, 110, P_Y, 60, P_RATE, 97, P_SCATTER, 27, P_PICK, 1, P_MOVE, 2, P_SPEED, 25, P_CLOCKS, 1, P_STRETCH, 127, P_ENGINES, E(1, 0, 1, 0, 0), P_DRIVE, 38, P_ECHO, 20, P_SPACE, 64, P_LEVEL, 78, 255}},
-    {"13 MOONS", 0x0700, {P_X, 105, P_Y, 95, P_RHYTHM, 2, P_TEMPO, 104, P_STEPS, 13, P_HITS, 5, P_SCATTER, 50, P_STRETCH, 60, P_CHANGE, 4, P_SCALE, 4, P_KEY, 2, P_SPREAD, 12, P_ACCENT, 50, P_ECHO, 60, P_SPACE, 50, P_LEVEL, 127, 255}},
-    {"KALIMBA CLOCK", 0xFFFF, {P_X, 175, P_Y, 105, P_RHYTHM, 2, P_TEMPO, 126, P_STEPS, 16, P_HITS, 11, P_SCATTER, 45, P_STRETCH, 8, P_ENGINES, E(1, 0, 1, 0, 0), P_SCALE, 8, P_SPREAD, 24, P_CHANGE, 5, P_ECHO, 50, P_SPACE, 40, P_LEVEL, 127, 255}},
-    {"DEEP CURRENT", 0x0507, {P_X, 35, P_Y, 45, P_RHYTHM, 1, P_TEMPO, 100, P_DIV, 2, P_SCATTER, 35, P_SHIFT, 12, P_STRETCH, 90, P_DRIVE, 55, P_ENGINES, E(1, 1, 0, 0, 1), P_CHANGE, 10, P_ECHO, 25, P_SPACE, 25, P_LEVEL, 94, 255}},
+    {"MOSAIC GROOVE", 0xFFFF, {P_X, 120, P_Y, 130, P_RHYTHM, 1, P_TEMPO, 112, P_SCATTER, 60, P_STRETCH, 25, P_CHANGE, 6, P_DRIVE, 20, P_ECHO, 38, P_SPACE, 25, P_ACCENT, 45, P_LEVEL, 127, P_ECHOTIME, TIME_PAIR, 255}},
+    {"GLASS RAIN", 0x0068, {P_X, 190, P_Y, 70, P_RATE, 47, P_SCATTER, 55, P_PICK, 2, P_MOVE, 2, P_CLOCKS, 1, P_STRETCH, 12, P_ENGINES, E(1, 1, 1, 0, 0), P_ECHO, 57, P_SPACE, 75, P_SPREAD, 24, P_SCALE, 9, P_RELEASE, 80, 255}},
+    {"CHOIR SWARM", 0x0018, {P_X, 90, P_Y, 80, P_RATE, 75, P_SCATTER, 36, P_PICK, 1, P_MOVE, 1, P_SPEED, 15, P_CLOCKS, 1, P_STRETCH, 120, P_ENGINES, E(0, 1, 0, 0, 1), P_ECHO, 25, P_SPACE, 90, P_LEVEL, 80, P_ATTACK, 81, P_RELEASE, 85, 255}},
+    {"BROKEN RADIO", 0xC000, {P_X, 170, P_Y, 190, P_RHYTHM, 2, P_TEMPO, 96, P_HITS, 9, P_SCATTER, 85, P_MOVE, 2, P_SPEED, 65, P_STRETCH, 32, P_CHANGE, 30, P_ENGINES, E(1, 1, 0, 1, 1), P_DRIVE, 70, P_CRUSH, 70, P_ECHO, 45, P_SPACE, 12, P_LEVEL, 122, P_ECHOTIME, TIME_PAIR, 255}},
+    {"BOWED METAL", 0xFFFF, {P_X, 110, P_Y, 60, P_RATE, 97, P_SCATTER, 27, P_PICK, 1, P_MOVE, 2, P_SPEED, 25, P_CLOCKS, 1, P_STRETCH, 127, P_ENGINES, E(1, 0, 1, 0, 0), P_DRIVE, 38, P_ECHO, 20, P_SPACE, 64, P_LEVEL, 78, P_ATTACK, 63, P_RELEASE, 71, 255}},
+    {"13 MOONS", 0x0700, {P_X, 105, P_Y, 95, P_RHYTHM, 2, P_TEMPO, 104, P_STEPS, 13, P_HITS, 5, P_SCATTER, 50, P_STRETCH, 60, P_CHANGE, 4, P_SCALE, 4, P_KEY, 2, P_SPREAD, 12, P_ACCENT, 50, P_ECHO, 60, P_SPACE, 50, P_LEVEL, 127, P_ECHOTIME, TIME_PAIR, 255}},
+    {"KALIMBA CLOCK", 0xFFFF, {P_X, 175, P_Y, 105, P_RHYTHM, 2, P_TEMPO, 126, P_STEPS, 16, P_HITS, 11, P_SCATTER, 45, P_STRETCH, 8, P_ENGINES, E(1, 0, 1, 0, 0), P_SCALE, 8, P_SPREAD, 24, P_CHANGE, 5, P_ECHO, 50, P_SPACE, 40, P_LEVEL, 127, P_ECHOTIME, TIME_PAIR, 255}},
+    {"DEEP CURRENT", 0x0507, {P_X, 35, P_Y, 45, P_RHYTHM, 1, P_TEMPO, 100, P_DIV, 2, P_SCATTER, 35, P_SHIFT, 12, P_STRETCH, 90, P_DRIVE, 55, P_ENGINES, E(1, 1, 0, 0, 1), P_CHANGE, 10, P_ECHO, 25, P_SPACE, 25, P_LEVEL, 94, P_ECHOTIME, TIME_PAIR, 255}},
     {"PAPER BIRDS", 0xFFFF, {P_X, 130, P_Y, 225, P_RATE, 40, P_SCATTER, 60, P_PICK, 2, P_MOVE, 2, P_CLOCKS, 1, P_STRETCH, 6, P_SCALE, 11, P_SPREAD, 24, P_ECHO, 70, P_SPACE, 80, P_LEVEL, 112, 255}},
-    {"TELEGRAPH", 0xD002, {P_X, 200, P_Y, 40, P_RHYTHM, 1, P_TEMPO, 132, P_DIV, 6, P_SCATTER, 30, P_STRETCH, 5, P_ENGINES, E(0, 1, 0, 0, 0), P_CHANGE, 3, P_CRUSH, 45, P_ECHO, 40, P_SPACE, 10, P_LEVEL, 125, 255}},
-    {"SLOW BREATH", 0x0018, {P_X, 80, P_Y, 210, P_RATE, 12, P_SCATTER, 50, P_PICK, 1, P_MOVE, 1, P_SPEED, 8, P_STRETCH, 127, P_ENGINES, E(0, 0, 0, 1, 1), P_ECHO, 40, P_SPACE, 105, P_LEVEL, 62, 255}},
-    {"SMOOTH ORBIT", 0xFFFF, {P_X, 130, P_Y, 100, P_PICK, 3, P_MOVE, 1, P_SPEED, 20, P_SIZE, 85, P_ECHO, 45, P_SPACE, 60, 255}},
+    {"TELEGRAPH", 0xD002, {P_X, 200, P_Y, 40, P_RHYTHM, 1, P_TEMPO, 132, P_DIV, 6, P_SCATTER, 30, P_STRETCH, 5, P_ENGINES, E(0, 1, 0, 0, 0), P_CHANGE, 3, P_CRUSH, 45, P_ECHO, 40, P_SPACE, 10, P_LEVEL, 125, P_ECHOTIME, TIME_8D, 255}},
+    {"SLOW BREATH", 0x0018, {P_X, 80, P_Y, 210, P_RATE, 12, P_SCATTER, 50, P_PICK, 1, P_MOVE, 1, P_SPEED, 8, P_STRETCH, 127, P_ENGINES, E(0, 0, 0, 1, 1), P_ECHO, 40, P_SPACE, 105, P_LEVEL, 62, P_ATTACK, 97, P_RELEASE, 100, 255}},
+    {"SMOOTH ORBIT", 0xFFFF, {P_X, 130, P_Y, 100, P_PICK, 3, P_MOVE, 1, P_SPEED, 20, P_SIZE, 85, P_ECHO, 45, P_SPACE, 60, P_ATTACK, 51, P_RELEASE, 76, 255}},
     {"BUZZ GARDEN", 0x3400, {P_X, 150, P_Y, 90, P_RATE, 120, P_SCATTER, 48, P_PICK, 2, P_MOVE, 1, P_SPEED, 22, P_STRETCH, 80, P_ENGINES, E(1, 1, 0, 0, 0), P_DRIVE, 25, P_ECHO, 15, P_SPACE, 45, P_LEVEL, 81, 255}},
-    {"TIN PARADE", 0xC000, {P_X, 160, P_Y, 175, P_RHYTHM, 2, P_TEMPO, 118, P_STEPS, 8, P_HITS, 5, P_DIV, 4, P_SWING, 45, P_SCATTER, 70, P_STRETCH, 10, P_CHANGE, 12, P_CRUSH, 30, P_DRIVE, 40, P_ACCENT, 60, P_ECHO, 20, P_SPACE, 18, P_LEVEL, 122, 255}},
-    {"FULLNESS", 0xFFFF, {P_X, 128, P_Y, 128, P_RATE, 88, P_SCATTER, 110, P_PICK, 2, P_MOVE, 2, P_SPEED, 12, P_SIZE, 100, P_CLOCKS, 1, P_STRETCH, 105, P_SCALE, 9, P_SPREAD, 19, P_ECHO, 55, P_SPACE, 110, P_LEVEL, 70, 255}},
+    {"TIN PARADE", 0xC000, {P_X, 160, P_Y, 175, P_RHYTHM, 2, P_TEMPO, 118, P_STEPS, 8, P_HITS, 5, P_DIV, 4, P_SWING, 45, P_SCATTER, 70, P_STRETCH, 10, P_CHANGE, 12, P_CRUSH, 30, P_DRIVE, 40, P_ACCENT, 60, P_ECHO, 20, P_SPACE, 18, P_LEVEL, 122, P_ECHOTIME, TIME_PAIR, 255}},
+    {"FULLNESS", 0xFFFF, {P_X, 128, P_Y, 128, P_RATE, 88, P_SCATTER, 110, P_PICK, 2, P_MOVE, 2, P_SPEED, 12, P_SIZE, 100, P_CLOCKS, 1, P_STRETCH, 105, P_SCALE, 9, P_SPREAD, 19, P_ECHO, 55, P_SPACE, 110, P_LEVEL, 70, P_ATTACK, 88, P_RELEASE, 91, 255}},
 };
 void pl_scene_factory(uint32_t i, scene_t *s)
 {
@@ -198,6 +215,9 @@ void pl_scene_seal(scene_t *s)
 {
     uint32_t i;
     s->version = SCENE_VERSION;
+    s->np = P_N;
+    for (i = P_N; i < PL_PMAX; i++)
+        s->p[i] = 0;
     for (i = 0; i < sizeof s->rsv; i++)
         s->rsv[i] = 0;
     s->crc = crc(s, sizeof *s - 2u);
@@ -205,29 +225,38 @@ void pl_scene_seal(scene_t *s)
 int pl_scene_valid(const scene_t *s)
 {
     uint32_t i, any = 0;
-    if (s->version != SCENE_VERSION || s->crc != crc(s, sizeof *s - 2u) || s->name[PL_NAME - 1u])
+    if (s->version != SCENE_VERSION || s->np < SCENE_NP_MIN || s->np > PL_PMAX || s->crc != crc(s, sizeof *s - 2u) || s->name[PL_NAME - 1u])
         return 0;
-    for (i = 0; i < P_N; i++)
+    for (i = 0; i < P_N && i < s->np; i++)
         if (s->p[i] < PARAM[i].min || s->p[i] > PARAM[i].max)
             return 0;
     for (i = 0; i < sizeof s->waves; i++)
         any |= s->waves[i];
     return any != 0;
 }
-/* version 1: 30 parameters, 16 bytes of waves, a name of 14, the version, a 0, the crc. What it had no word for stays out of
- * its sound: no progression, no compressor */
-int pl_scene_from_v1(const uint8_t *b, scene_t *s)
+/* From an earlier firmware. What it had no word for keeps out of its sound: no progression, no compressor, the 80 ms release
+ * and the tape echo there were. (PARAM's defaults are those, but for the compressor) */
+void pl_scene_fill(scene_t *s)
 {
     uint32_t i;
-    if (b[60] != 1u || crc(b, SCENE_V1_SIZE - 2u) != (uint32_t)(b[62] | b[63] << 8))
-        return 0;
-    for (i = 0; i < P_N; i++)
-        s->p[i] = i < SCENE_V1_P ? b[i] : PARAM[i].def;
-    s->p[P_COMPRESS] = 0;
-    for (i = 0; i < sizeof s->waves; i++)
-        s->waves[i] = b[SCENE_V1_P + i];
-    for (i = 0; i < PL_NAME; i++)
-        s->name[i] = (char)b[SCENE_V1_P + sizeof s->waves + i];
+    for (i = s->np; i < P_N; i++)
+        s->p[i] = i == P_COMPRESS ? 0u : PARAM[i].def;
     pl_scene_seal(s);
+}
+/* versions 1 and 2: 30 or 35 parameters, 16 bytes of waves, a name of 14, the version, 0 to the end, the crc */
+int pl_scene_from_old(const uint8_t *b, uint32_t size, scene_t *s)
+{
+    const uint32_t v = size == SCENE_V1_SIZE ? 1u : 2u, np = v == 1u ? 30u : 35u;
+    uint32_t i;
+    if (b[np + 30u] != v || crc(b, size - 2u) != (uint32_t)(b[size - 2u] | b[size - 1u] << 8))
+        return 0;
+    for (i = 0; i < PL_PMAX; i++)
+        s->p[i] = i < np ? b[i] : 0u;
+    for (i = 0; i < sizeof s->waves; i++)
+        s->waves[i] = b[np + i];
+    for (i = 0; i < PL_NAME; i++)
+        s->name[i] = (char)b[np + sizeof s->waves + i];
+    s->np = (uint8_t)np;
+    pl_scene_fill(s);
     return pl_scene_valid(s);
 }

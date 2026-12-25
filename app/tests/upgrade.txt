@@ -14,6 +14,9 @@ expect p_29 127
 # it sounds as it did: no compressor, no progression
 expect p_30 0
 expect p_34 0
+expect p_35 0
+expect p_36 20
+expect p_37 0
 # nothing is written just because it was read
 wait 3000
 expect store_writes 0
@@ -47,10 +50,45 @@ expect slot 16
 expect p_0 118
 expect p_34 0
 # and one made now
-backup out:v030.bak
+backup out:now.bak
 turn SELECT 2
 wait 9000
-restore out:v030.bak
+restore out:now.bak
 wait 400
 expect slot 16
 expect p_0 118
+# and an FM-1 that ran 0.3.0: the same scene with a progression, and its compressor
+flash_load build/shots/v030.img
+reboot
+wait 700
+expect slot 16
+expect edited 0
+expect p_0 118
+expect p_16 13
+expect p_30 3
+expect p_34 50
+expect p_35 0
+expect p_36 20
+expect p_37 0
+turn SELECT 3
+wait 9000
+restore tests/data/v030.bak
+wait 400
+expect slot 16
+expect p_30 3
+expect p_36 20
+# kept with a release, it comes back with it
+tap ENV
+tap ENV
+turn K2 10
+wait 40
+expect p_36 >20
+tap SAVE
+wait 40
+tap SAVE
+wait 9000
+expect waiting 0
+reboot
+wait 700
+expect p_36 >20
+expect p_30 3

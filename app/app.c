@@ -38,8 +38,10 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)      /* the audio 
             pl_note_on(&eng, a), midi_seen++;
         else if ((st & 0xF0u) == 0x80u || (st & 0xF0u) == 0x90u)
             pl_note_off(&eng, a);
-        else if ((st & 0xF0u) == 0xB0u && (a == 120u || a == 123u))
+        else if ((st & 0xF0u) == 0xB0u && a == 123u)
             pl_all_off(&eng);
+        else if ((st & 0xF0u) == 0xB0u && a == 120u)     /* all SOUND off: no fade */
+            pl_all_cut(&eng);
     }
     for (done = 0; done + PL_BLOCK <= n; done += PL_BLOCK) {
         int handed;
@@ -80,7 +82,7 @@ typedef struct {
     uint8_t screen;                      /* SCR_* */
     uint8_t rsv[3];
 } settings_t;
-_Static_assert(sizeof(settings_t) == 16u && sizeof(scene_t) == 80u, "stored sizes: a change needs a new version");
+_Static_assert(sizeof(settings_t) == 16u && sizeof(scene_t) == 96u, "stored sizes: a change needs a new version");
 static settings_t set;
 static scene_t user[NUSER];
 static scene_t cur, stored;              /* the edit, and the slot as saved */
@@ -103,16 +105,18 @@ static void storage_load(void)
 {
     uint32_t i;
     const int n = plat_store_load(OBJ_SCENES, user, sizeof user);
-    if (n == (int)(NUSER * SCENE_V1_SIZE))       /* 0.2.1's or older: brought over, in memory. The next save writes them so */
-        for (i = NUSER; i--;) {          /* (they grow: the last one first, each by way of a copy) */
-            uint8_t old[SCENE_V1_SIZE];
-            memcpy(old, (const uint8_t *)user + i * SCENE_V1_SIZE, sizeof old);
-            if (!pl_scene_from_v1(old, &user[i]))
-                user_blank(i);
-        }
-    for (i = 0; i < NUSER; i++)          /* another firmware may have written here: each scene proves itself */
-        if ((n != (int)sizeof user && n != (int)(NUSER * SCENE_V1_SIZE)) || !pl_scene_valid(&user[i]))
+    const uint32_t old_size = n == (int)(NUSER * SCENE_V1_SIZE) ? SCENE_V1_SIZE : n == (int)(NUSER * SCENE_V2_SIZE) ? SCENE_V2_SIZE : 0u;
+    for (i = NUSER; old_size && i--;) {  /* an earlier Pleroma's: brought over, in memory. The next save writes them so */
+        uint8_t old[SCENE_V2_SIZE];      /* (they grow: the last one first, each by way of a copy) */
+        memcpy(old, (const uint8_t *)user + i * old_size, old_size);
+        if (!pl_scene_from_old(old, old_size, &user[i]))
             user_blank(i);
+    }
+    for (i = 0; i < NUSER; i++)          /* another firmware may have written here: each scene proves itself */
+        if ((n != (int)sizeof user && !old_size) || !pl_scene_valid(&user[i]))
+            user_blank(i);
+        else if (user[i].np < P_N)       /* (one version, fewer parameters) */
+            pl_scene_fill(&user[i]);
     if (plat_store_load(OBJ_SETTINGS, &set, sizeof set) != (int)sizeof set || set.magic != SET_MAGIC || set.version != 1u
         || set.slot >= NSLOTS || set.midi_ch > 16u || set.tune < -50 || set.tune > 50 || set.octave < -3 || set.octave > 3
         || set.large > 1u || set.lowmo > 1u || set.screen > 2u) {
@@ -203,7 +207,7 @@ void app_init(void)
 }
 
 /* --------------------------------------------------------------------- UI --- */
-enum { PG_MAP, PG_GRAIN, PG_MOVE, PG_RHYTHM, PG_PATTERN, PG_PITCH, PG_FX, PG_ENGINES, PG_WAVES, PG_GLO, PG_CHORDS, PG_LEVELS, NPAGES };
+enum { PG_MAP, PG_GRAIN, PG_MOVE, PG_RHYTHM, PG_PATTERN, PG_PITCH, PG_FX, PG_ENGINES, PG_WAVES, PG_GLO, PG_CHORDS, PG_LEVELS, PG_FADE, NPAGES };
 #define NONE (-1)
 #define BIG_MS 1500u                     /* how long a turned knob's value stays large */
 #define HOLD_MS 350u                     /* GLO held this long: large print while it is down */
@@ -260,7 +264,7 @@ static void slot_name(uint32_t s, char *t)
     t[2] = (char)('0' + n % 10u);
     t[3] = 0;
 }
-static int edited(void) { return memcmp(&cur, &stored, P_N + sizeof cur.waves) != 0; }
+static int edited(void) { return memcmp(&cur, &stored, sizeof cur.p + sizeof cur.waves) != 0; }
 
 /* what KNOB i + 1 is on this page */
 static const int8_t KNOBS[NPAGES][4] = {
@@ -269,7 +273,8 @@ static const int8_t KNOBS[NPAGES][4] = {
     [PG_PATTERN] = {P_STEPS, P_HITS, P_ROTATE, P_ACCENT}, [PG_PITCH] = {P_KEY, P_SCALE, P_SPREAD, P_SHIFT},
     [PG_FX] = {P_DRIVE, P_CRUSH, P_ECHO, P_SPACE},    [PG_ENGINES] = {NONE, NONE, NONE, P_LEVEL},
     [PG_WAVES] = {NONE, NONE, NONE, NONE},            [PG_GLO] = {NONE, NONE, NONE, NONE},
-    [PG_CHORDS] = {P_PROG, P_EACH, P_CHORD, P_VOICING}, [PG_LEVELS] = {P_COMPRESS, NONE, NONE, P_LEVEL}};
+    [PG_CHORDS] = {P_PROG, P_EACH, P_CHORD, P_VOICING}, [PG_LEVELS] = {P_COMPRESS, NONE, P_ECHOTIME, P_LEVEL},
+    [PG_FADE] = {P_ATTACK, P_RELEASE, NONE, NONE}};
 static int32_t knob_param(uint32_t i)
 {
     if (ui.page == PG_MAP && i == 2u && cur.p[P_RHYTHM] != RHY_FREE)
@@ -386,6 +391,7 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "waiting")) *got = sv.want != 0;
     else if (!strcmp(what, "saves")) *got = (int)sv.done;
     else if (!strcmp(what, "low")) for (*got = 127, i = 0; i < PL_NOTES; i++) *got = eng.n[i].gate && eng.n[i].note < *got ? eng.n[i].note : *got;
+    else if (!strcmp(what, "alive")) *got = (int)pl_alive(&eng);
     else if (!strcmp(what, "chord")) *got = eng.pg_deg + 1;
     else if (!strcmp(what, "init")) *got = !strcmp(cur.name, "INIT");
     else if (!strcmp(what, "quiet")) *got = pl_quiet(&eng);

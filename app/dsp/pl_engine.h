@@ -27,7 +27,7 @@
 #define PL_FADE_STEPS 5u                 /* the outgoing grain: 160 frames, 3.6 ms */
 #define PL_LOOP 8u
 #define PL_PLUCK 512u                    /* the longest string: down to 87 Hz */
-#define PL_ECHO 24576u                   /* 557 ms a side */
+#define PL_ECHO 36864u                   /* 835 ms a side: a quarter note down to 73 BPM */
 #define PL_HITS 16u
 
 enum { ENG_FM, ENG_WAVE, ENG_PLUCK, ENG_NOISE, ENG_VOICE, PL_ENGINES };
@@ -46,24 +46,26 @@ typedef struct {                         /* 12 bytes, all of them bytes: no padd
 enum { P_X, P_Y, P_RATE, P_SCATTER, P_PICK, P_MOVE, P_SPEED, P_SIZE, P_STRETCH, P_CHANGE, P_CLOCKS, P_PRESS,
        P_RHYTHM, P_TEMPO, P_DIV, P_SWING, P_STEPS, P_HITS, P_ROTATE, P_ACCENT, P_KEY, P_SCALE, P_SPREAD, P_SHIFT,
        P_DRIVE, P_CRUSH, P_ECHO, P_SPACE, P_ENGINES, P_LEVEL,
-       P_PROG, P_EACH, P_CHORD, P_VOICING, P_COMPRESS, P_N };   /* new ones at the end: a stored scene keeps its order */
+       P_PROG, P_EACH, P_CHORD, P_VOICING, P_COMPRESS,
+       P_ATTACK, P_RELEASE, P_ECHOTIME, P_N };           /* new ones at the end: a stored scene keeps its order */
 enum { PICK_LOOP, PICK_CHAIN, PICK_SCATTER, PICK_SMOOTH, PICKS };
 enum { MOVE_OFF, MOVE_ORBIT, MOVE_WANDER, MOVES };
 enum { RHY_FREE, RHY_GRID, RHY_EUCLID, RHYTHMS };
 enum { PROG_OFF, PROG_DRIFT = 14, PROGS };               /* between them: pl_prog_degree's table */
 enum { CH_TRIAD, CH_SEVENTH, CH_NINTH, CH_SUS, CH_FIFTH, CHORDS };
+enum { TIME_TAPE, TIME_16, TIME_8T, TIME_8, TIME_8D, TIME_4, TIME_PAIR, TIMES };        /* PAIR: an eighth left, a dotted one right */
 enum { VO_SMOOTH, VO_WIDE, VO_BLOCK, VOICINGS };
 #define PL_NAME 14u
+#define PL_PMAX 60u
 typedef struct {
-    uint8_t p[P_N];
+    uint8_t p[PL_PMAX];                  /* P_N of them, then 0 */
     uint8_t waves[PL_WAVES / 8u];        /* a bit for each wave the WAVE grains may use */
     char name[PL_NAME];
-    uint8_t version, rsv[12];            /* rsv: 0, room for more parameters without a new size */
+    uint8_t version, np;                 /* np: how many parameters the firmware that stored it had. What it had not is filled in */
+    uint8_t rsv[2];
     uint16_t crc;
-} scene_t;
-#define SCENE_VERSION 2u
-#define SCENE_V1_SIZE 64u                /* as 0.2.1 and before stored it: 30 parameters */
-#define SCENE_V1_P 30u
+} scene_t;                               /* 96 bytes, and a new parameter changes nothing here: only P_N */
+#define SCENE_VERSION 3u
 #define PL_NSCENES 16u                   /* built in */
 
 typedef struct { const char *name, *help; uint8_t min, max, def; } param_t;
@@ -74,7 +76,10 @@ void pl_param_text(const scene_t *s, uint32_t id, char *t);      /* how a value 
 void pl_scene_factory(uint32_t i, scene_t *s);
 void pl_scene_seal(scene_t *s);
 int pl_scene_valid(const scene_t *s);
-int pl_scene_from_v1(const uint8_t *b, scene_t *s);      /* 1: it was a sound one, and plays as it did */
+void pl_scene_fill(scene_t *s);                          /* a valid one of an earlier firmware: what it lacked, silent about it */
+#define SCENE_V1_SIZE 64u                                 /* 0.2.1 and before: 30 parameters */
+#define SCENE_V2_SIZE 80u                                 /* 0.3.0: 35 */
+int pl_scene_from_old(const uint8_t *b, uint32_t size, scene_t *s);      /* 1: it was a sound one, and plays as it did */
 /* chords: a progression's steps are degrees of a scale of seven, built on the home note */
 uint32_t pl_prog_len(uint32_t prog);                      /* how many chords; 0: OFF and DRIFT */
 uint32_t pl_prog_degree(uint32_t prog, uint32_t i);       /* 0 .. 6 */
@@ -103,6 +108,8 @@ typedef struct {
     uint32_t hold_n, hold_at;
     float f0[3], f1[3], breath;
     const float *pulse;
+    uint8_t own;                         /* it follows its note's fade (note_t.ev); a note cut short leaves it at swell[3] */
+    float swell[PL_STEPS];               /* that fade, at each control step of this block */
 } voice_t;
 
 typedef struct {
@@ -114,6 +121,8 @@ typedef struct {
     uint8_t nrec, pend_st, pend_acc;
     uint32_t age, step;
     float clk;
+    uint8_t tail;                        /* let go, and still dying away: its grains go on */
+    float x, amp, ev[PL_STEPS];          /* ATTACK's way up, 0 .. 1; how loud it is; the same at each step of this block */
 } note_t;
 
 typedef struct { int8_t dx, dy; uint8_t up; } cell_t;     /* a loop's step: where in the circle, how far up the scale */
@@ -164,6 +173,7 @@ typedef struct {
     float c_env, c_gain, lim, need;      /* the compressor's level and gain; the limiter's gain, and what the frames in ll, lr need */
     float ll[PL_STEP], lr[PL_STEP];      /* the limiter hears 0.7 ms ahead */
     uint32_t e_w, ri[4];
+    float et_l, et_r, eb;                /* the echo's times as they are (they glide), and the tempo they were set by */
     uint8_t fx_idle;
     float l[PL_BLOCK], r[PL_BLOCK];
     /* for the screen and the saver */
@@ -179,13 +189,18 @@ void pl_post_note(pl_t *e, uint32_t note, uint32_t vel);         /* main loop; v
 void pl_waves_changed(pl_t *e);                                   /* main loop: after s.waves changes */
 void pl_note_on(pl_t *e, uint32_t note);                          /* the interrupt only, as these */
 void pl_note_off(pl_t *e, uint32_t note);
-void pl_all_off(pl_t *e);
+void pl_all_off(pl_t *e);                                         /* every note let go: they may take RELEASE's time */
+void pl_all_cut(pl_t *e);                                         /* and here not */
 void pl_midi_clock(pl_t *e, uint32_t status);                     /* F8, FA, FB, FC */
 void pl_begin(pl_t *e);
 void pl_voices(pl_t *e, uint32_t core);
 void pl_end(pl_t *e);                                             /* the block is in e->l, e->r, within +-1 */
 void pl_block(pl_t *e);                                           /* all of it on one core */
 uint32_t pl_gated(const pl_t *e);
+uint32_t pl_alive(const pl_t *e);                                 /* gated, or dying away */
+float pl_attack_s(uint32_t v);
+float pl_release_s(uint32_t v);
+float pl_echo_beats(uint32_t v, int right);                       /* 0: TAPE */
 int pl_quiet(const pl_t *e);                                      /* nothing sounds or waits: the flash may be written */
 float pl_free_rate(uint32_t v);                                    /* GRAIN RATE: 5 .. 80 a second */
 float pl_rate(const scene_t *s, float bpm);                       /* grains (or steps) a second */

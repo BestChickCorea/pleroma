@@ -7,7 +7,7 @@ import { Pleroma } from '../web/control/pl.js';
 const link = simLink(process.argv[2]), pl = await new Pleroma(link).open();
 let n = 0, fails = 0;
 const check = (ok, what) => { n++; if (!ok) { fails++; console.log(`  FAIL ${what}`); } };
-check(pl.controls.length === 41 && new Set(pl.controls.map(c => c.key)).size === 41, '41 controls, each by a name of its own');
+check(pl.controls.length === 44 && new Set(pl.controls.map(c => c.key)).size === 44, '44 controls, each by a name of its own');
 for (const c of pl.controls) {
   check(c.label && c.lo < c.hi, `${c.key}: a label and a range`);
   check(c.help || c.key === 'engines', `${c.key}: words`);
@@ -40,6 +40,7 @@ check((await pl.names())[18] === 'U03 MY NAME', 'its name in the list');
 await pl.set([['euclid.steps', 5]]); check((await pl.set([['euclid.hits', 16]]))[0] === 5, 'hits stop at the steps');
 await pl.set([['chords.progression', 3], ['chords.each', 0]]); await pl.press('PLAY'); link.run(100); st = await pl.state();
 check(st.notes === 4 && st.playing, 'a progression plays'); await pl.press('PLAY');
+await pl.set([['chords.progression', 0], ['fade.release', 60], ['fx.echo_time', 6]]); check((await pl.texts('fx.echo_time'))[6] === '1/8+DOT' && (await pl.texts('fade.release'))[20] === '80 MS', 'fades and echo times read');
 await pl.press('SAVE', true); await pl.read(); st = await pl.state();
 check(st.name === 'INIT' && pl.get('fx.compress') === 0 && pl.get('chords.progression') === 0, 'a plain scene is INIT, with nothing on it'); await pl.load(18);
 

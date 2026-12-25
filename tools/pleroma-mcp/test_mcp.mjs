@@ -28,7 +28,7 @@ check((await rpc('nonsense')).error.code === -32601 && (await rpc('tools/call', 
 
 await tool('fm1_status', {}, /Scene F01 FIRST LIGHT\.\nSilent[^]*neither dark nor bright, fairly calm[^]*both cores/, { not: /not saved|undefined|NaN/ });
 const all = await tool('list_parameters', {}, /map\.x = 120; 0 to 255\. Where on the map.*\[HOME, KNOB 1\][^]*settings\.screen_speed = AUTO; AUTO, SAFE 12 MHZ, FAST.*\[GLO, line 6\]/, { not: /undefined|NaN/ });
-check(all.split('\n').length === 41, '41 controls');
+check(all.split('\n').length === 44, '44 controls');
 await tool('list_parameters', { search: 'zebra' }, /Nothing matches/, no);
 await tool('describe_sound', {}, /F01 FIRST LIGHT\nmap\.x = 120\n[^]*rhythm\.tempo = 120 \(not heard now\)[^]*wavetables lit: all 128$/, { not: /saved:|undefined/ });
 
@@ -51,6 +51,8 @@ await tool('set_parameters', set(['notes.scale', 'maj']), /MIN PENTA -> MAJOR$/)
 /* other words for them */
 await tool('set_parameters', set(['Reverb', 70], ['delay', 'off'], ['compression', '30%'], ['chord progression', '1-5-6-4']), /fx\.space: 45 -> 70\nfx\.echo: 6[34] -> OFF\nfx\.compress: 50% -> 30%\nchords\.progression: OFF -> 1-5-6-4$/);
 await tool('undo', {}, /fx\.space/);
+await tool('set_parameters', set(['fade in', '500 ms'], ['fade.release', '2.5 s'], ['delay time', '1/8']), /fade\.attack: NONE -> (49|50|51)0 MS\nfade\.release: 80 MS -> 2\.[456] S\nfx\.echo_time: TAPE -> 1\/8$/);
+await tool('undo', {}, /fade/);
 
 /* undo, step by step, to where it began */
 await tool('undo', {}, /Taken back: rhythm\.tempo\. 2 more/); await tool('undo', {}, /1 more/); await tool('undo', {}, /Taken back: grain\.rate.*\.$/);
@@ -106,7 +108,7 @@ await tool('reference', {}, /tiny sounds/); await tool('reference', { topic: 'ch
 const { controls, waves } = JSON.parse(readFileSync(here + '../../web/control/controls.json', 'utf8')), keys = new Set(controls.map(c => c.key)), fam = new Set(waves.map(w => w.family));
 for (const [topic, t] of Object.entries(REFERENCE)) {
   await tool('reference', { topic }, /./);
-  for (const k of t.match(/\b(map|grain|loop|move|rhythm|euclid|notes|fx|settings)\.[a-z_]+\b/g) ?? []) check(keys.has(k), `reference, ${topic}: no control ${k}`);
+  for (const k of t.match(/\b(map|grain|loop|move|rhythm|euclid|notes|fx|settings|chords|fade)\.[a-z_]+\b/g) ?? []) check(keys.has(k), `reference, ${topic}: no control ${k}`);
 }
 for (const f of fam) check(REFERENCE.waves.includes(f), `reference: no word of ${f}`);
 for (const line of REFERENCE.recipes.split('\n').filter(l => l[0] === '-')) {
