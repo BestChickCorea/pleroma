@@ -115,6 +115,14 @@ static void storage_load(void)
     }
 }
 
+/* milliseconds from the stamp t to now. A stamp taken after the frame read its clock (a later plat_ms(), or `| 1u` to
+ * keep it from 0) can be a little ahead of the frame's now: unsigned, now - t then comes out as weeks. Here it is 0 */
+static uint32_t ms_since(uint32_t now, uint32_t t)
+{
+    const int32_t d = (int32_t)(now - t);
+    return d > 0 ? (uint32_t)d : 0u;
+}
+
 /* ---- the saver ---- (FM 101's) A flash write stops the whole chip for a moment: a click, and a flash of the lights. So
  * nothing here writes when it is asked to. It is marked, and written when no key is held, nothing sounds (pl_quiet) and
  * the panel has been still, with the lights put out first. What was saved already plays from memory. */
@@ -127,7 +135,7 @@ static void save_tick(uint32_t now)
 {
     uint32_t obj;
     int rc;
-    if (!sv.want || sv.held || plat_keys() || plat_buttons() || !pl_quiet(&eng) || now - sv.touched < SAVE_STILL
+    if (!sv.want || sv.held || plat_keys() || plat_buttons() || !pl_quiet(&eng) || ms_since(now, sv.touched) < SAVE_STILL
         || (sv.retry && (int32_t)(now - sv.retry) < 0)) {
         sv.dark_at = 0;
         return;
@@ -137,7 +145,7 @@ static void save_tick(uint32_t now)
         plat_lights(0, 0, 0, 0, 0);
         return;
     }
-    if (now - sv.dark_at < SAVE_DARK)
+    if (ms_since(now, sv.dark_at) < SAVE_DARK)
         return;
     obj = sv.want >> OBJ_SCENES & 1u ? OBJ_SCENES : OBJ_SETTINGS;          /* one, then look again: a key may be down by now */
     rc = obj == OBJ_SCENES ? plat_store_save(obj, user, sizeof user) : plat_store_save(obj, &set, sizeof set);
@@ -315,7 +323,7 @@ void app_frame(void)
     save_tick(now);
     if (!sv.dark_at)
         lights(now);
-    speak(now);
+    speak(plat_ms());                    /* (not now: ann_later's stamps, from input(), can be later than it) */
     if (ui.msg_until && (int32_t)(now - ui.msg_until) >= 0)
         ui.msg_until = 0, ui.redraw = 1;
     if (!sv.dark_at && (ui.redraw || now - last >= (set.lowmo ? 250u : 40u))) {

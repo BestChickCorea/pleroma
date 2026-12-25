@@ -362,7 +362,7 @@ static void release_(uint32_t b)
 }
 static void zoom_tick(uint32_t now)
 {
-    if (ui.glo_down && !ui.zoom && now - ui.glo_at >= HOLD_MS)
+    if (ui.glo_down && !ui.zoom && ms_since(now, ui.glo_at) >= HOLD_MS)
         ui.zoom = 1, ui.redraw = 1;
 }
 
