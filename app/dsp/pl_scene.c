@@ -187,6 +187,32 @@ void pl_param_text(const scene_t *s, uint32_t id, char *t)
     }
 }
 
+/* The one place for this: the screen, the page of controls and the helper for Claude ask it. tests/engine holds it to the sound */
+const char *pl_idle(const scene_t *s, uint32_t id)
+{
+    static const char SMO[] = "NOT WITH SMOOTH", TIMED[] = "NEEDS GRID OR EUCLID", MINE_[] = "NEEDS PROGRESSION MINE";
+    const uint8_t *p = s->p;
+    const uint32_t r = p[P_RHYTHM];
+    const int grains = p[P_PICK] != PICK_SMOOTH;
+    switch (id) {
+    case P_SCATTER: case P_STRETCH: case P_CLOCKS: case P_PRESS: case P_SPREAD: case P_ENGINES: case P_RHYTHM: return grains ? 0 : SMO;
+    case P_RATE: return !grains ? SMO : r != RHY_FREE ? "NEEDS FREE" : 0;
+    case P_CHANGE: return p[P_PICK] != PICK_LOOP ? "NEEDS LOOP" : 0;
+    case P_DIV: case P_SWING: case P_ACCENT: return !grains ? SMO : r == RHY_FREE ? TIMED : 0;
+    case P_STEPS: case P_HITS: case P_ROTATE: return !grains ? SMO : r != RHY_EUCLID ? "NEEDS EUCLID" : 0;
+    case P_TEMPO: return p[P_PROG] || (p[P_ECHO] && p[P_ECHOTIME]) || (r != RHY_FREE && grains) ? 0 : grains ? TIMED : SMO;
+    case P_SPEED: case P_SIZE: return p[P_MOVE] ? 0 : "NEEDS MOVE";
+    case P_KEY: return p[P_PROG] ? "YOUR KEY IS HOME" : !p[P_SCALE] ? "NEEDS A SCALE" : 0;
+    case P_EACH: case P_CHORD: case P_VOICING: return p[P_PROG] ? 0 : "NEEDS A PROGRESSION";
+    case P_ECHOTIME: return p[P_ECHO] ? 0 : "NEEDS ECHO";
+    case P_MINE: return p[P_PROG] != PROG_MINE ? MINE_ : 0;
+    default: break;
+    }
+    if (id < P_MINE1 || id >= P_N)
+        return 0;
+    return p[P_PROG] != PROG_MINE ? MINE_ : id - P_MINE1 >= p[P_MINE] ? "PAST THE LENGTH" : 0;
+}
+
 /* the scenes built in: a name, what differs from each parameter's own beginning, and the wave families lit (a bit each) */
 typedef struct { const char *name; uint16_t fam; uint8_t set[40]; } fact_t;
 #define E(f, w, p, n, v) ((f) | (w) << 1 | (p) << 2 | (n) << 3 | (v) << 4)

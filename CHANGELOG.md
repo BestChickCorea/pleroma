@@ -13,6 +13,8 @@ Changes to Pleroma, newest first. Each release's own notes are in [docs/release-
 ### Fixed
 
 - The circle on the map widens with the mod wheel and MIDI pressure too, as the sound does.
+- With SMOOTH, eight more knobs that do nothing are gray (the rhythm, its steps, CLOCKS, PRESSURE, NOTE SPREAD, the engines), and so is
+  TEMPO while a MIDI clock leads, and a chord of your own past LENGTH.
 - The helper for Claude said "Silent" while notes let go were still dying away.
 
 ### Changed
@@ -26,6 +28,7 @@ Changes to Pleroma, newest first. Each release's own notes are in [docs/release-
 ### Tests
 
 - At 494 moments of the panel tests the screen is the same, pixel for pixel, as when all of it is always sent.
+- In 1,200 random settings, a control called idle changes nothing, bit for bit; and every control is heard in some.
 
 ## 0.5.0-beta - 2026-12-24
 

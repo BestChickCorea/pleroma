@@ -73,6 +73,7 @@ extern const param_t PARAM[P_N];
 #define PL_SCALES 14u
 extern const struct pl_scale { const char *name; uint16_t notes; } SCALES[PL_SCALES];   /* a bit for each semitone over the key */
 void pl_param_text(const scene_t *s, uint32_t id, char *t);      /* how a value reads: at most 11 characters */
+const char *pl_idle(const scene_t *s, uint32_t id);       /* why it changes nothing just now, or 0 */
 void pl_scene_factory(uint32_t i, scene_t *s);
 void pl_scene_seal(scene_t *s);
 int pl_scene_valid(const scene_t *s);

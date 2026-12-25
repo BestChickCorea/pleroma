@@ -286,22 +286,9 @@ static int32_t knob_param(uint32_t i)
 /* why a control does nothing just now, or 0: it is drawn faint, and turning it says so */
 static const char *idle_why(int32_t id)
 {
-    const uint8_t *p = cur.p;
-    const uint32_t r = p[P_RHYTHM], k = p[P_PICK];
-    static const char *const TIMED = "NEEDS GRID OR EUCLID", *const EUC = "NEEDS EUCLID", *const PRG = "NEEDS A PROGRESSION", *const SMO = "NOT WITH SMOOTH";
-    switch (id) {
-    case P_RATE: return r != RHY_FREE ? "NEEDS FREE" : k == PICK_SMOOTH ? SMO : 0;
-    case P_SCATTER: case P_STRETCH: return k == PICK_SMOOTH ? SMO : 0;
-    case P_CHANGE: return k != PICK_LOOP ? "NEEDS LOOP" : 0;
-    case P_SPEED: case P_SIZE: return !p[P_MOVE] ? "NEEDS MOVE" : 0;
-    case P_DIV: case P_SWING: case P_ACCENT: return r == RHY_FREE ? TIMED : 0;
-    case P_TEMPO: return r == RHY_FREE && !p[P_PROG] && !(p[P_ECHO] && p[P_ECHOTIME]) ? TIMED : 0;
-    case P_STEPS: case P_HITS: case P_ROTATE: return r != RHY_EUCLID ? EUC : 0;
-    case P_EACH: case P_CHORD: case P_VOICING: return !p[P_PROG] ? PRG : 0;
-    case P_KEY: return p[P_PROG] ? "YOUR KEY IS HOME" : !p[P_SCALE] ? "NEEDS A SCALE" : 0;
-    case P_ECHOTIME: return !p[P_ECHO] ? "NEEDS ECHO" : 0;
-    default: return (id == P_MINE || (id >= P_MINE1 && id < P_N)) && p[P_PROG] != PROG_MINE ? "NEEDS PROGRESSION MINE" : 0;
-    }
+    if (id == P_TEMPO && eng.ck_n && eng.frames - eng.ck_last < (uint32_t)PL_SR)
+        return "THE MIDI CLOCK LEADS";
+    return pl_idle(&cur, (uint32_t)id);
 }
 
 enum { G_THEME, G_LARGE, G_LOWMO, G_CH, G_TUNE, G_SCREEN, G_N };

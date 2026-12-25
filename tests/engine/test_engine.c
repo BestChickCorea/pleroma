@@ -461,6 +461,41 @@ int main(int argc, char **argv)
             OK(fabs(at[side] / PL_SR - want) < .006, "echo time %u at %u BPM, side %u: %.3f s, not %.3f", k, s, side, at[side] / PL_SR, want);
         }
     }
+    /* what is called idle changes nothing at all, and every control is heard somewhere */
+    {
+        uint8_t heard[P_N] = {0}, called[P_N] = {0};
+        srand(11);
+        for (k = 0; k < 1200; k++) {
+            const uint32_t id = k % P_N;
+            uint32_t turn, same[2] = {0, 0};
+            scene_t sc;
+            plain();
+            sc = e.s;
+            for (i = 0; i < P_N; i++) if (i != P_LEVEL && rand() % 2) sc.p[i] = (uint8_t)(PARAM[i].min + rand() % (PARAM[i].max - PARAM[i].min + 1));
+            if (rand() % 4 == 0) sc.p[P_PICK] = PICK_SMOOTH;
+            if (rand() % 3 == 0 || id >= P_MINE) sc.p[P_PROG] = PROG_MINE, sc.p[P_EACH] = 0, sc.p[P_TEMPO] = 240, sc.p[P_MINE] = id > P_MINE ? 8 : 3;
+            if (rand() % 3 == 0) sc.p[P_PROG] = 0;
+            if (rand() % 3 == 0) sc.p[P_ECHO] = 0;
+            for (turn = 0; turn < 2; turn++) {
+                pl_init(&e, &m);
+                if (turn) sc.p[id] = (uint8_t)(sc.p[id] == PARAM[id].max ? PARAM[id].min : PARAM[id].max);
+                else if (pl_idle(&sc, id)) called[id] = 1;
+                e.s = sc;
+                e.press = .5f;
+                pl_begin(&e); pl_end(&e);
+                pl_note_hit(&e, 50, 120); pl_note_hit(&e, 57, 60);
+                for (i = 0; i < 900; i++) {
+                    if (i == 750) pl_note_off(&e, 50), pl_note_off(&e, 57);
+                    pl_block(&e);
+                    for (t = 0; t < PL_BLOCK; t += 7) { uint32_t w; memcpy(&w, &e.l[t], 4); same[turn] = (same[turn] ^ w) * 16777619u; }
+                }
+                if (!turn) { sc.version = pl_idle(&sc, id) != 0; }
+            }
+            if (same[0] != same[1]) heard[id] = 1;
+            OK(!sc.version || same[0] == same[1], "%s is called idle, and is heard", PARAM[id].name);
+        }
+        for (i = 0; i < P_N; i++) OK(heard[i], "%s is never heard%s", PARAM[i].name, called[i] ? " (and called idle)" : "");
+    }
     /* anything at all: 3,000 random settings, with notes and scenes coming and going */
     pl_init(&e, &m);
     srand(3);
