@@ -278,7 +278,9 @@ static void v_levels(void)               /* how loud it is, and what the compres
     for (i = 0; i < 3u; i++) {
         const int32_t y = 16 + (int32_t)i * 33, d = (int32_t)(db[i] < 0.0f ? db[i] - 0.5f : db[i] + 0.5f);
         cv_text(8, y, &FONT_T, N[i], C_GRAY);
-        if (i && !d) put(t, "0 DB");
+        if (i == 2u && !d) put(t, "READY");             /* (always on: nothing to catch just now) */
+        else if (i == 1u && !cur.p[P_COMPRESS]) put(t, "OFF");
+        else if (i && !d) put(t, "0 DB");
         else put(put_n(d > 0 ? put(t, "+") : t, d < -60 ? -60 : d), " DB");
         cv_text(232 - text_w(&FONT_T, t), y, &FONT_T, t, C_WHITE);
         cv_rect(8, y + 13, 224, 12, C_LINE);

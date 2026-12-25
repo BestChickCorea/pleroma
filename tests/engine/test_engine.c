@@ -330,6 +330,7 @@ int main(int argc, char **argv)
         for (t = 0; t < PL_BLOCK; t++) e.l[t] = rand() % 40 ? 0 : g * ((float)(rand() % 2001) * .001f - 1), e.r[t] = g * sinf((float)t * .3f);
         dynamics(&e, (float)(k / 2000 % 11) * .09f);
         for (t = 0; t < PL_BLOCK; t++) pk = fmaxf(pk, fmaxf(fabsf(e.l[t]), fabsf(e.r[t])));
+        OK(e.held_back <= e.lim + 1e-6f, "the meter misses a peak");
         OK(pk < CEIL + .0005f, "the limiter lets %.4f through", pk);
     }
     /* a scene as 0.2.1 stored it comes over whole, and a damaged one does not */

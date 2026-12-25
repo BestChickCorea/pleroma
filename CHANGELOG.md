@@ -14,6 +14,8 @@ Changes to Pleroma, newest first. Each release's own notes are in [docs/release-
 
 ### Changed
 
+- The limiter's meter shows peaks it has just caught, for about a second, and READY when there are none. It read 0 DB nearly
+  always, as if it were off: a peak is over before the screen looks.
 - Six of the built-in scenes have fades now (GLASS RAIN, CHOIR SWARM, BOWED METAL, SLOW BREATH, SMOOTH ORBIT, FULLNESS), and in the
   seven with a rhythm the echo keeps time. With NONE, 80 MS and TAPE the sound is 0.3.0's bit for bit.
 - A scene is stored in 96 bytes and says how many parameters it holds, so later ones need no new size. Scenes and backups of

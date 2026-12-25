@@ -1171,7 +1171,7 @@ RAM_CODE static void fx_space(pl_t *restrict e, float amt)       /* four delays 
 #define CEIL 0.85f
 RAM_CODE static float dynamics(pl_t *restrict e, float amt)
 {
-    float env = e->c_env, cg = e->c_gain, lim = e->lim, pk = 0.0f;
+    float env = e->c_env, cg = e->c_gain, lim = e->lim, pk = 0.0f, low = 1.0f;
     uint32_t k, i;
     for (k = 0; k < PL_STEPS; k++) {
         float *restrict l = e->l + k * PL_STEP, *restrict r = e->r + k * PL_STEP;
@@ -1200,10 +1200,12 @@ RAM_CODE static float dynamics(pl_t *restrict e, float amt)
             pk = fm_maxf(pk, fm_maxf(fm_fabsf(l[i]), fm_fabsf(r[i])));
         }
         lim = to;
+        low = fm_minf(low, lim);
         e->need = need;
     }
     e->c_env = fm_flush(env), e->c_gain = cg, e->lim = lim;
-    e->squeeze = cg, e->held_back = lim;
+    e->squeeze = cg;
+    e->held_back = fm_minf(low, e->held_back + (1.0f - e->held_back) * 0.004f);         /* a peak is over in milliseconds: the meter falls back in a second */
     return pk;
 }
 RAM_CODE static void finish(pl_t *restrict e, float lvl)
