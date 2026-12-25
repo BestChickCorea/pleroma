@@ -86,6 +86,16 @@ async function valueOf(c, v) {
   let n = w.findIndex(t => tidy(t) === s);
   if (n < 0 && c.choices) { const some = w.map((t, i) => i).filter(i => tidy(w[i]).startsWith(s) || w[i].toUpperCase().split(' ').includes(s)); const one = some.length > 1 ? some.filter(i => !w[i].includes(' ')) : some; if (one.length === 1) n = one[0]; }
   if (n >= 0) return { value: c.lo + n };
+  /* a time: milliseconds or seconds, the nearest there is */
+  const ms = t => { const q = /^(\d*\.?\d+)(MS|MILLISECONDS?|S|SEC|SECONDS?)$/.exec(t); return q ? +q[1] * (q[2][0] === 'M' ? 1 : 1000) : /^(NONE|OFF|0)$/.test(t) ? 0 : NaN; };
+  if (!c.choices && /\d(MS|S)$/.test(tidy(w[w.length - 1])) && !w[0].includes('/')) {
+    const part = /^(\d*\.?\d+)%$/.exec(s);
+    if (part) return { value: Math.round(c.lo + (c.hi - c.lo) * Math.min(100, +part[1]) / 100), end: +part[1] > 100 };
+    if (Number.isNaN(ms(s))) throw new Error(`${c.key} is a time, ${w[0]} to ${w[w.length - 1]}: "300 ms" or "2 s".`);
+    const times = w.map(t => ms(tidy(t))), want = ms(s);
+    n = times.reduce((best, x, i) => (Math.abs(x - want) < Math.abs(times[best] - want) ? i : best), 0);
+    return { value: c.lo + n, end: want > times[times.length - 1] || want < times[0] };
+  }
   const m = /^([+-]?\d*\.?\d+)(%|\/S|BPM|ST|SEMITONES|CENTS|)$/.exec(s);
   if (c.choices || !m) throw new Error(`${c.key}: "${v}" is not one of its values (${c.choices ? c.choices.join(', ') : `${w[0]} to ${w[w.length - 1]}`}).`);
   const at = w.map(t => { const q = /^([+-]?\d*\.?\d+)/.exec(tidy(t)); return q ? +q[1] : NaN; }), pc = w.some(t => t.includes('%'));
