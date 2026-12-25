@@ -33,8 +33,12 @@ import pathlib
 from PIL import Image
 for f in pathlib.Path("build/shots").glob("screen-*.png"):       # (the simulator writes them uncompressed: 173 KB each, not 3)
     im = Image.open(f).convert("RGB")
-    if im.getcolors(256):                                         # (not one color lost: with more than 256 it stays as it is)
-        im = im.quantize(256, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE)
+    colors = [c for _, c in im.getcolors(256) or []]               # (exactly its own colors, or as it is if it has more)
+    if colors:
+        at, packed = {c: i for i, c in enumerate(colors)}, Image.new("P", im.size)
+        packed.putpalette([v for c in colors for v in c])
+        packed.putdata([at[c] for c in im.getdata()])
+        im = packed
     im.save(pathlib.Path("docs/img") / f.name, optimize=True)
 P
 # X.Y.Z or X.Y.Z-beta in app/app.h is a release with an identity of its own (FM-1_365XXYYZZ); with -dev, a development build
