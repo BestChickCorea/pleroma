@@ -23,7 +23,7 @@ const param_t PARAM[P_N] = {
     [P_HITS] = {"HITS", "How many of its steps sound, spread as evenly as they go.", 1, 16, 7},
     [P_ROTATE] = {"ROTATE", "Where the pattern begins.", 0, 15, 0},
     [P_ACCENT] = {"ACCENT", "The first hit stands out over the others.", 0, 100, 30},
-    [P_KEY] = {"KEY", "The scale's first note.", 0, 11, 0},
+    [P_KEY] = {"KEY", "The scale's first note. (With a chord progression, the key you hold is.)", 0, 11, 0},
     [P_SCALE] = {"SCALE", "Keeps every note in tune with the key, yours too. OFF leaves yours alone.", 0, PL_SCALES - 1, 0},
     [P_SPREAD] = {"NOTE SPREAD", "Grains leap up to this far above your note, on the scale. 0: none do.", 0, 24, 0},
     [P_SHIFT] = {"TRANSPOSE", "Everything up or down, before the scale.", 0, 48, 24},
@@ -33,11 +33,77 @@ const param_t PARAM[P_N] = {
     [P_SPACE] = {"SPACE", "The room around it.", 0, 127, 35},
     [P_ENGINES] = {"ENGINES", "", 1, 31, 31},
     [P_LEVEL] = {"LEVEL", "This scene's loudness.", 0, 127, 100},
+    [P_PROG] = {"PROGRESSION", "Hold one key: it is home, 1, and the chords follow from it. SCALE sets the mood.", 0, PROGS - 1, 0},
+    [P_EACH] = {"EACH LASTS", "How long a chord stays, at TEMPO. A bar is four beats.", 0, 4, 2},
+    [P_CHORD] = {"CHORD", "How rich each chord is.", 0, CHORDS - 1, 0},
+    [P_VOICING] = {"VOICING", "SMOOTH moves each note as little as it can. WIDE spreads out. BLOCK slides whole.", 0, VOICINGS - 1, 0},
+    [P_COMPRESS] = {"COMPRESS", "Evens out loud and quiet. The limiter after it is always on.", 0, 100, 50},
 };
 
 const struct pl_scale SCALES[PL_SCALES] = {
     {"OFF", 0xFFF}, {"MAJOR", 2741}, {"MINOR", 1453}, {"HARM MINOR", 2477}, {"DORIAN", 1709}, {"PHRYGIAN", 1451}, {"LYDIAN", 2773},
     {"MIXOLYDIAN", 1717}, {"MAJ PENTA", 661}, {"MIN PENTA", 1193}, {"BLUES", 1257}, {"HIRAJOSHI", 397}, {"WHOLE TONE", 1365}, {"FIFTHS", 129}};
+
+/* ------------------------------------------------------------------ chords --- */
+/* degrees, 1 the home chord. The scale makes each one major or minor: 1-5-6-4 is I V vi IV in MAJOR, i v VI iv in MINOR */
+static const struct { const char *name; uint8_t n, d[12]; } PROG[PROGS] = {
+    {"OFF", 0, {0}}, {"1-4", 2, {1, 4}}, {"1-7", 2, {1, 7}}, {"1-5-6-4", 4, {1, 5, 6, 4}}, {"6-4-1-5", 4, {6, 4, 1, 5}}, {"1-6-4-5", 4, {1, 6, 4, 5}},
+    {"1-3-6-4", 4, {1, 3, 6, 4}}, {"2-5-1", 4, {2, 5, 1, 1}}, {"1-6-3-7", 4, {1, 6, 3, 7}}, {"1-7-6-5", 4, {1, 7, 6, 5}}, {"1-7-6-7", 4, {1, 7, 6, 7}},
+    {"CIRCLE", 8, {1, 4, 7, 3, 6, 2, 5, 1}}, {"CANON", 8, {1, 5, 6, 3, 4, 1, 4, 5}}, {"12 BARS", 12, {1, 1, 1, 1, 4, 4, 1, 1, 5, 4, 1, 5}}, {"DRIFT", 0, {0}}};
+uint32_t pl_prog_len(uint32_t prog) { return PROG[prog % PROGS].n; }
+uint32_t pl_prog_degree(uint32_t prog, uint32_t i)
+{
+    const uint32_t n = pl_prog_len(prog);
+    return n ? PROG[prog % PROGS].d[i % n] - 1u : 0u;
+}
+uint32_t pl_prog_scale(const scene_t *s, int minor)      /* a scale without seven notes borrows the one it is cut from */
+{
+    static const uint8_t FROM[PL_SCALES] = {1, 1, 2, 3, 4, 5, 6, 7, 1, 2, 2, 2, 6, 1};
+    const uint32_t k = s->p[P_SCALE] % PL_SCALES;
+    return SCALES[!k && minor ? 2u : FROM[k]].notes;
+}
+uint32_t pl_degree(uint32_t scale, uint32_t deg)
+{
+    uint32_t up = 0, at = 0;
+    while (deg >= 7u) deg -= 7u, up += 12u;
+    for (; at < 11u; at++)
+        if (scale >> at & 1u && !deg--)
+            break;
+    return up + at;
+}
+uint32_t pl_chord(const scene_t *s, int minor, uint32_t home, uint32_t deg, uint8_t *out)
+{
+    static const uint8_t OVER[CHORDS][3] = {{2, 4, 7}, {2, 4, 6}, {2, 6, 8}, {3, 4, 7}, {4, 7, 7}};     /* over its root, on the scale */
+    const uint32_t scale = pl_prog_scale(s, minor), kind = s->p[P_CHORD] % CHORDS, n = kind == CH_FIFTH ? 3u : 4u, how = s->p[P_VOICING] % VOICINGS;
+    int32_t v[4], h = (int32_t)home;
+    uint32_t i, k;
+    v[0] = h + (int32_t)pl_degree(scale, deg);
+    for (i = 1; i < n; i++)
+        v[i] = h + (int32_t)pl_degree(scale, deg + OVER[kind][i - 1u]);
+    if (how != VO_BLOCK) {                               /* the root near home; the others in one octave over it, so they move by steps */
+        if (v[0] > h + 6)
+            v[0] -= 12;
+        for (i = 1; i < n; i++) {
+            while (v[i] >= h + 19) v[i] -= 12;
+            while (v[i] < h + 7) v[i] += 12;
+        }
+        for (i = 1; i + 1u < n; i++)
+            for (k = i + 1u; k < n; k++)
+                if (v[k] < v[i]) { const int32_t t = v[i]; v[i] = v[k]; v[k] = t; }
+        if (how == VO_WIDE) {
+            const int32_t mid = v[2] + 12;
+            v[0] -= 12;
+            if (n == 4u) v[2] = v[3];
+            v[n - 1u] = mid;
+        }
+    }
+    for (i = 0; i < n; i++) {
+        while (v[i] > 120) v[i] -= 12;
+        while (v[i] < 0) v[i] += 12;
+        out[i] = (uint8_t)v[i];
+    }
+    return n;
+}
 
 static char *put(char *d, const char *s) { while (*s) *d++ = *s++; *d = 0; return d; }
 static char *num(char *d, int32_t v)
@@ -54,7 +120,9 @@ void pl_param_text(const scene_t *s, uint32_t id, char *t)
 {
     static const char *const PICK[PICKS] = {"LOOP", "CHAIN", "SCATTER", "SMOOTH"}, *const MOVE[MOVES] = {"OFF", "ORBIT", "WANDER"},
         *const RHY[RHYTHMS] = {"FREE", "GRID", "EUCLID"}, *const DIV[9] = {"1/4", "1/4T", "1/8", "1/8T", "1/16", "1/16T", "1/32", "1/32T", "1/64"},
-        *const KEY[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
+        *const KEY[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"},
+        *const EACH[5] = {"1 BEAT", "2 BEATS", "1 BAR", "2 BARS", "4 BARS"}, *const CHORD[CHORDS] = {"TRIAD", "SEVENTH", "NINTH", "SUS", "FIFTH"},
+        *const VOICING[VOICINGS] = {"SMOOTH", "WIDE", "BLOCK"};
     const int32_t v = s->p[id];
     switch (id) {
     case P_PICK: put(t, PICK[v % PICKS]); break;
@@ -66,6 +134,11 @@ void pl_param_text(const scene_t *s, uint32_t id, char *t)
     case P_CLOCKS: put(t, v ? "OWN" : "SHARED"); break;
     case P_RATE: put(num(t, (int32_t)(pl_free_rate((uint32_t)v) + 0.5f)), "/S"); break;
     case P_STRETCH: if (v < 3) put(t, "NATURAL"); else if (v > 124) put(t, "FULL"); else put(num(t, v * 100 / 127), "%"); break;
+    case P_PROG: put(t, PROG[(uint32_t)v % PROGS].name); break;
+    case P_EACH: put(t, EACH[v % 5]); break;
+    case P_CHORD: put(t, CHORD[v % CHORDS]); break;
+    case P_VOICING: put(t, VOICING[v % VOICINGS]); break;
+    case P_COMPRESS: if (v) put(num(t, v), "%"); else put(t, "OFF"); break;
     case P_CHANGE: case P_SWING: case P_ACCENT: put(num(t, v), "%"); break;
     case P_SPREAD: if (v) put(num(put(t, "+"), v), " ST"); else put(t, "NONE"); break;
     case P_SHIFT: num(v > 24 ? put(t, "+") : t, v - 24); break;
@@ -112,20 +185,27 @@ void pl_scene_factory(uint32_t i, scene_t *s)
         s->name[k] = f->name[k];
     pl_scene_seal(s);
 }
-static uint16_t crc(const scene_t *s)
+static uint16_t crc(const void *s, uint32_t n)
 {
     const uint8_t *b = (const uint8_t *)s;
     uint32_t c = 0xFFFFu, i, k;
-    for (i = 0; i < sizeof *s - 2u; i++)
+    for (i = 0; i < n; i++)
         for (c ^= (uint32_t)b[i] << 8, k = 0; k < 8u; k++)
             c = (c & 0x8000u ? c << 1 ^ 0x1021u : c << 1) & 0xFFFFu;
     return (uint16_t)c;
 }
-void pl_scene_seal(scene_t *s) { s->version = SCENE_VERSION; s->rsv = 0; s->crc = crc(s); }
+void pl_scene_seal(scene_t *s)
+{
+    uint32_t i;
+    s->version = SCENE_VERSION;
+    for (i = 0; i < sizeof s->rsv; i++)
+        s->rsv[i] = 0;
+    s->crc = crc(s, sizeof *s - 2u);
+}
 int pl_scene_valid(const scene_t *s)
 {
     uint32_t i, any = 0;
-    if (s->version != SCENE_VERSION || s->crc != crc(s) || s->name[PL_NAME - 1u])
+    if (s->version != SCENE_VERSION || s->crc != crc(s, sizeof *s - 2u) || s->name[PL_NAME - 1u])
         return 0;
     for (i = 0; i < P_N; i++)
         if (s->p[i] < PARAM[i].min || s->p[i] > PARAM[i].max)
@@ -133,4 +213,21 @@ int pl_scene_valid(const scene_t *s)
     for (i = 0; i < sizeof s->waves; i++)
         any |= s->waves[i];
     return any != 0;
+}
+/* version 1: 30 parameters, 16 bytes of waves, a name of 14, the version, a 0, the crc. What it had no word for stays out of
+ * its sound: no progression, no compressor */
+int pl_scene_from_v1(const uint8_t *b, scene_t *s)
+{
+    uint32_t i;
+    if (b[60] != 1u || crc(b, SCENE_V1_SIZE - 2u) != (uint32_t)(b[62] | b[63] << 8))
+        return 0;
+    for (i = 0; i < P_N; i++)
+        s->p[i] = i < SCENE_V1_P ? b[i] : PARAM[i].def;
+    s->p[P_COMPRESS] = 0;
+    for (i = 0; i < sizeof s->waves; i++)
+        s->waves[i] = b[SCENE_V1_P + i];
+    for (i = 0; i < PL_NAME; i++)
+        s->name[i] = (char)b[SCENE_V1_P + sizeof s->waves + i];
+    pl_scene_seal(s);
+    return pl_scene_valid(s);
 }

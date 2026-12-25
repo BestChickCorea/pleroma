@@ -3,7 +3,7 @@
 
 static void set_param(uint32_t id, int32_t v)            /* the edit, and the engine's copies: single bytes */
 {
-    v = clamp(v, PARAM[id].min, PARAM[id].max);
+    v = clamp(v, PARAM[id].min, id == P_HITS ? cur.p[P_STEPS] : PARAM[id].max);
     cur.p[id] = eng.s.p[id] = (uint8_t)v;
     if (eng.pending_set)
         eng.pending.p[id] = (uint8_t)v;
@@ -213,7 +213,7 @@ static void turn(uint32_t enc, int32_t e)
         return;
     }
     id = enc == EN_ALGO ? (int32_t)P_PICK : enc == EN_PRESET ? (int32_t)P_MOVE : knob_param(enc - EN_K1);
-    if (ui.sel_down && enc == EN_K4 && (ui.page == PG_RHYTHM || ui.page == PG_PATTERN))
+    if (ui.sel_down && enc == EN_K4 && (ui.page == PG_RHYTHM || ui.page == PG_PATTERN || ui.page == PG_CHORDS))
         id = P_TEMPO;                    /* (as on FM 101's rhythm pages) */
     if (id == NONE)
         return;
@@ -231,7 +231,7 @@ static void turn(uint32_t enc, int32_t e)
 /* ---- buttons ---- */
 static void go(uint8_t page)
 {
-    static const char *const SAY[NPAGES] = {"MAP", "GRAIN", "MOVEMENT", "RHYTHM", "PATTERN", "NOTES", "EFFECTS", "ENGINES", "WAVETABLES", "SETTINGS"};
+    static const char *const SAY[NPAGES] = {"MAP", "GRAIN", "MOVEMENT", "RHYTHM", "PATTERN", "NOTES", "EFFECTS", "ENGINES", "WAVETABLES", "SETTINGS", "CHORDS", "LEVELS"};
     ui.page = page;
     ui.saving = 0;
     ui.touched = NONE;
@@ -264,7 +264,7 @@ static void tap(void)                    /* SEL + PLAY: tap the tempo, two taps 
         set_param(P_TEMPO, (int32_t)(60000u / dt));
     }
     put(put_n(put(t, "TEMPO "), cur.p[P_TEMPO]), " BPM");
-    app_say(t, cur.p[P_RHYTHM] ? "TAP IN TIME" : "HEARD IN GRID AND EUCLID");
+    app_say(t, cur.p[P_RHYTHM] || cur.p[P_PROG] ? "TAP IN TIME" : "HEARD IN GRID AND EUCLID");
 }
 static void press(uint32_t b, uint32_t held)
 {
@@ -278,7 +278,7 @@ static void press(uint32_t b, uint32_t held)
     case B_LFO: go(PG_MOVE); break;
     case B_ARP:
         if (!sh) {
-            go(ui.page == PG_RHYTHM ? PG_PATTERN : PG_RHYTHM);
+            go(ui.page == PG_RHYTHM ? PG_PATTERN : ui.page == PG_PATTERN ? PG_CHORDS : PG_RHYTHM);
             break;
         }
         ui.latch = !ui.latch;
@@ -291,7 +291,7 @@ static void press(uint32_t b, uint32_t held)
     case B_EDIT: go(ui.page == PG_ENGINES ? PG_WAVES : PG_ENGINES); break;
     case B_FX:
         if (!sh) {
-            go(PG_FX);
+            go(ui.page == PG_FX ? PG_LEVELS : PG_FX);
             break;
         }
         if (ui.compare) {                /* A: the scene as saved. B: your edit */
@@ -325,7 +325,9 @@ static void press(uint32_t b, uint32_t held)
             compare_off();
             for (i = 0; i < P_N; i++)
                 cur.p[i] = PARAM[i].def;
-            cur.p[P_ECHO] = cur.p[P_SPACE] = 0;
+            cur.p[P_ECHO] = cur.p[P_SPACE] = cur.p[P_COMPRESS] = 0;
+            memset(cur.name, 0, sizeof cur.name);
+            memcpy(cur.name, "INIT", 5);
             memset(cur.waves, 0xFF, sizeof cur.waves);
             post(&cur);
             app_say("INIT", "A PLAIN SCENE. BUILD FROM HERE");
@@ -426,7 +428,7 @@ static void input(void)
 
 static void lights(uint32_t now)
 {
-    static const uint8_t B[NPAGES] = {B_HOME, B_ENV, B_LFO, B_ARP, B_ARP, B_SEQ, B_FX, B_EDIT, B_EDIT, B_GLO};
+    static const uint8_t B[NPAGES] = {B_HOME, B_ENV, B_LFO, B_ARP, B_ARP, B_SEQ, B_FX, B_EDIT, B_EDIT, B_GLO, B_ARP, B_FX};
     uint32_t lit = ui.btn | 1u << B[ui.page], keys = ui.keys, i;
     (void)now;
     if (ui.play)

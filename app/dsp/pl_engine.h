@@ -8,7 +8,7 @@
  *   core 0  pl_begin      queued notes, then four control steps: cursor, clocks, which grains start and where.
  *                         Deals the sounding voices out, half to each core
  *   both    pl_voices(k)  k = 0 here, k = 1 on core 1: its own voices into its own bus
- *   core 0  pl_end        the buses summed, the effects, the limiter
+ *   core 0  pl_end        the buses summed, the effects, the compressor, the limiter
  * The cores write to different memory, so the sound is the same bit for bit on one core or two.
  *
  * The main loop talks to it through pl_post_* and single bytes of pl_t.s. Everything else belongs to the interrupt. */
@@ -45,19 +45,25 @@ typedef struct {                         /* 12 bytes, all of them bytes: no padd
 /* ---------------------------------------------------------------- a scene --- */
 enum { P_X, P_Y, P_RATE, P_SCATTER, P_PICK, P_MOVE, P_SPEED, P_SIZE, P_STRETCH, P_CHANGE, P_CLOCKS, P_PRESS,
        P_RHYTHM, P_TEMPO, P_DIV, P_SWING, P_STEPS, P_HITS, P_ROTATE, P_ACCENT, P_KEY, P_SCALE, P_SPREAD, P_SHIFT,
-       P_DRIVE, P_CRUSH, P_ECHO, P_SPACE, P_ENGINES, P_LEVEL, P_N };
+       P_DRIVE, P_CRUSH, P_ECHO, P_SPACE, P_ENGINES, P_LEVEL,
+       P_PROG, P_EACH, P_CHORD, P_VOICING, P_COMPRESS, P_N };   /* new ones at the end: a stored scene keeps its order */
 enum { PICK_LOOP, PICK_CHAIN, PICK_SCATTER, PICK_SMOOTH, PICKS };
 enum { MOVE_OFF, MOVE_ORBIT, MOVE_WANDER, MOVES };
 enum { RHY_FREE, RHY_GRID, RHY_EUCLID, RHYTHMS };
+enum { PROG_OFF, PROG_DRIFT = 14, PROGS };               /* between them: pl_prog_degree's table */
+enum { CH_TRIAD, CH_SEVENTH, CH_NINTH, CH_SUS, CH_FIFTH, CHORDS };
+enum { VO_SMOOTH, VO_WIDE, VO_BLOCK, VOICINGS };
 #define PL_NAME 14u
 typedef struct {
     uint8_t p[P_N];
     uint8_t waves[PL_WAVES / 8u];        /* a bit for each wave the WAVE grains may use */
     char name[PL_NAME];
-    uint8_t version, rsv;
+    uint8_t version, rsv[12];            /* rsv: 0, room for more parameters without a new size */
     uint16_t crc;
 } scene_t;
-#define SCENE_VERSION 1u
+#define SCENE_VERSION 2u
+#define SCENE_V1_SIZE 64u                /* as 0.2.1 and before stored it: 30 parameters */
+#define SCENE_V1_P 30u
 #define PL_NSCENES 16u                   /* built in */
 
 typedef struct { const char *name, *help; uint8_t min, max, def; } param_t;
@@ -68,6 +74,13 @@ void pl_param_text(const scene_t *s, uint32_t id, char *t);      /* how a value 
 void pl_scene_factory(uint32_t i, scene_t *s);
 void pl_scene_seal(scene_t *s);
 int pl_scene_valid(const scene_t *s);
+int pl_scene_from_v1(const uint8_t *b, scene_t *s);      /* 1: it was a sound one, and plays as it did */
+/* chords: a progression's steps are degrees of a scale of seven, built on the home note */
+uint32_t pl_prog_len(uint32_t prog);                      /* how many chords; 0: OFF and DRIFT */
+uint32_t pl_prog_degree(uint32_t prog, uint32_t i);       /* 0 .. 6 */
+uint32_t pl_prog_scale(const scene_t *s, int minor);      /* the seven notes over home, a bit each */
+uint32_t pl_degree(uint32_t scale, uint32_t deg);         /* semitones over home */
+uint32_t pl_chord(const scene_t *s, int minor, uint32_t home, uint32_t deg, uint8_t *out);      /* 3 or 4 notes, low to high */
 
 /* ------------------------------------------------------------- the engine --- */
 typedef struct {
@@ -129,6 +142,11 @@ typedef struct {
     uint8_t q_vel[32];
     volatile uint32_t q_w, q_r;
     uint32_t rng, clock, latched;
+    uint32_t keys[4];                    /* the keys down, a bit each */
+    uint8_t src[PL_NOTES], nsrc;         /* the chord as it was pressed (latched keys too) */
+    uint8_t prog, home, minor;           /* a progression runs; the note its chords stand on */
+    volatile uint8_t pg_i, pg_deg;       /* the chord now: its place, its degree */
+    volatile float pg_pos;               /* how far into it, in 48ths of a beat */
     /* the shared clock */
     float clk;
     uint32_t step;
@@ -143,13 +161,15 @@ typedef struct {
     /* effects */
     float hx, hy, hn, e_l, e_r, lo1, lo2;
     float rl[4], ox, oy, dx, dy, m_lvl;
+    float c_env, c_gain, lim, need;      /* the compressor's level and gain; the limiter's gain, and what the frames in ll, lr need */
+    float ll[PL_STEP], lr[PL_STEP];      /* the limiter hears 0.7 ms ahead */
     uint32_t e_w, ri[4];
     uint8_t fx_idle;
     float l[PL_BLOCK], r[PL_BLOCK];
     /* for the screen and the saver */
     volatile uint8_t hit[PL_HITS];
     volatile uint32_t hits, silent;
-    volatile float peak;
+    volatile float peak, squeeze, held_back;                      /* the compressor's and the limiter's gain, for the screen */
     volatile uint8_t beat;               /* the rhythm's step now */
 } pl_t;
 

@@ -21,7 +21,7 @@ const T = EMU ? {
 const STOPPED = 'The emulator stopped. Reload the page.';
 const KNOB = ['', 'KNOB 1', 'KNOB 2', 'KNOB 3', 'KNOB 4', 'ALGORITHM', 'PRESETS'];
 const LONG = { 'map.x': 'Dark to bright', 'map.y': 'Calm to noisy', pick: 'How grains are picked', move: 'The cursor by itself', 'loop.change': 'Loop change', 'map.pressure': 'Key pressure',
-  'rhythm.step': 'Step length', level: 'Scene loudness', 'settings.midi_channel': 'MIDI channel' };
+  'rhythm.step': 'Step length', level: 'Scene loudness', 'chords.type': 'Chord', 'settings.midi_channel': 'MIDI channel' };
 const nice = c => LONG[c.key] ?? c.label.charAt(0) + c.label.slice(1).toLowerCase();
 const ENGINES = [['FM', 'Metal, bells, bass'], ['Wavetable', 'The shapes you light below'], ['Pluck', 'Strings, wood, snares'], ['Noise', 'Breath, hiss, crunch'], ['Voice', 'Vowels']];
 /* the cards: a title, its page's button, its controls */
@@ -30,8 +30,9 @@ const CARDS = [
   ['Grains', 1, ['grain.stretch', 'loop.change', 'grain.clocks', 'map.pressure']],
   ['Rhythm', 3, ['rhythm', 'rhythm.tempo', 'rhythm.step', 'rhythm.swing']],
   ['Pattern', 4, ['euclid.steps', 'euclid.hits', 'euclid.rotate', 'euclid.accent']],
+  ['Chords', 10, ['chords.progression', 'chords.each', 'chords.type', 'chords.voicing']],
   ['Notes', 5, ['notes.key', 'notes.scale', 'notes.spread', 'notes.transpose']],
-  ['Effects', 6, ['fx.drive', 'fx.crush', 'fx.echo', 'fx.space']],
+  ['Effects', 6, ['fx.drive', 'fx.crush', 'fx.echo', 'fx.space', 'fx.compress']],
   ['Settings', 9, SNAP.controls.filter(c => c.scope).map(c => c.key)]];
 const FRONT = ['pick', 'map.x', 'map.y', 'grain.rate', 'map.scatter'];
 
@@ -259,7 +260,7 @@ function after() { cursor(); drawSteps(); useful(); }
 /* what does nothing just now is quieter, and says why in its place's title */
 function useful() {
   const r = at('rhythm'), p = at('pick');
-  const off = { 'grain.rate': r !== 0 || p === 3, 'rhythm.tempo': !r, 'rhythm.step': !r, 'rhythm.swing': !r, 'euclid.steps': r !== 2, 'euclid.hits': r !== 2, 'euclid.rotate': r !== 2, 'euclid.accent': !r,
+  const off = { 'grain.rate': r !== 0 || p === 3, 'rhythm.tempo': !r && !at('chords.progression'), 'chords.each': !at('chords.progression'), 'chords.type': !at('chords.progression'), 'chords.voicing': !at('chords.progression'), 'notes.key': !!at('chords.progression'), 'rhythm.step': !r, 'rhythm.swing': !r, 'euclid.steps': r !== 2, 'euclid.hits': r !== 2, 'euclid.rotate': r !== 2, 'euclid.accent': !r,
     'move.speed': !at('move'), 'move.size': !at('move'), 'loop.change': p !== 0, 'map.scatter': p === 3, 'grain.stretch': p === 3 };
   for (const [k, v] of Object.entries(off)) root.querySelector(`[data-key="${k}"]`)?.classList.toggle('unused', v);
 }

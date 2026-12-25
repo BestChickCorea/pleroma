@@ -2,6 +2,37 @@
 
 Changes to Pleroma, newest first. Each release's own notes are in [docs/release-notes.md](docs/release-notes.md).
 
+## 0.3.0-beta - 2026-12-24
+
+### Added
+
+- **Chord progressions**, the third ARP page. One held key is home, and the chords follow on the scene's scale: 13
+  progressions, or DRIFT, which chooses as it goes. EACH LASTS, CHORD (triad to ninth) and VOICING shape them. With steps
+  to count (GRID, EUCLID) a chord changes exactly with one.
+- **A compressor** (COMPRESS), on the second FX page with LEVEL and three meters. The built-in scenes start at 50%: a
+  single note is now about 3 dB under a full chord, not 5. It keeps what a chord's loudness was, within 1 dB on average.
+- **A limiter**, always on, in place of the soft clip at the end. It hears 0.7 ms ahead, and nothing passes its ceiling.
+- Over USB: `chords.progression`, `chords.each`, `chords.type`, `chords.voicing`, `fx.compress`. The messages are as before.
+- The helper for Claude knows the chords, and takes other words for some controls (reverb, delay, compression, volume).
+
+### Changed
+
+- A scene is stored in 80 bytes, not 64, with room for more. Scenes and backups of 0.2.1 and before are brought over, with the
+  compressor off, so they keep their sound. **An earlier Pleroma can't read the new ones:** it shows U01 to U16 as EMPTY.
+
+### Fixed
+
+- HITS could be set above STEPS, where nothing changed.
+- SEL + SAVE's plain scene kept the last scene's name. It is INIT now.
+- In the first second after switching on, the first note of a GRID or EUCLID scene could come up to a step late.
+- The helper for Claude: a chord "for 2 seconds" while PLAY was on went on, though it said it had ended. It says so now.
+
+### Tests
+
+- Every chord on every scale from every key; the time of each change in every rhythm; 4,000 random keys, latches and
+  progressions with no note left hanging; the limiter against 40 dB too much; the compressor.
+- `app/tests/upgrade.txt`: an FM-1's flash, and a backup, as 0.2.1 itself wrote them (`tests/data`).
+
 ## 0.2.1-beta - 2026-12-24
 
 ### Fixed

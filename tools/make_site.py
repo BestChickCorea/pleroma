@@ -17,9 +17,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 REPO = "https://github.com/BestChickCorea/pleroma"
 PAGES = {"Pleroma Emulator.html": "emu", "Pleroma Guide.html": "manual", "Pleroma Installer.html": "install"}
-# first on the installer page, until a real FM-1 has run Pleroma. Take it out then
+# first on the installer page
 CAUTION = """<div role="note" style="border:2px solid #d9822b;border-radius:10px;padding:12px 16px;margin:0 0 20px">
-<p style="margin:0 0 6px"><strong>This is a beta, and no real FM-1 has run it yet.</strong> It passes its tests on a computer. Installing it is at your own risk.</p>
+<p style="margin:0 0 6px"><strong>This is a beta.</strong> One real FM-1 has run Pleroma so far. Installing it is at your own risk.</p>
 <p style="margin:0">First make a full copy of your FM-1 with <a href="https://github.com/jvitkauskas/m-flasher">M-Flasher</a>. Not sure? <a href="../emu/">Play it in your browser</a> instead.</p>
 </div>"""
 

@@ -19,8 +19,9 @@ fi
 python3 base/tools/build.py app --host >build/host.log 2>&1 || { grep -E 'error|build:' build/host.log; exit 1; }
 # the same scripts again with a clock that turns in the middle of a pass, as an FM-1's does (tests/timers/ticking_cc.py)
 REAL_CC="${CC:-cc}" CC="$PWD/tests/timers/ticking_cc.py" python3 base/tools/build.py app --host >build/host_ticking.log 2>&1 || { grep -E 'error|ticking_cc|build:' build/host_ticking.log; exit 1; }
+gzip -dc tests/data/v021.img.gz >build/shots/v021.img      # an FM-1's flash as 0.2.1 left it
 for clock in "" _ticking; do
-    for t in basic quiet screens timers; do
+    for t in basic quiet screens timers chords upgrade; do
         out=$("app/build/host/pleroma_host$clock" "app/tests/$t.txt" build/shots 2>&1) || { echo "simulator$clock, $t:"; echo "$out" | grep -v '^  ok'; exit 1; }
         echo "simulator$clock, $t: $(echo "$out" | grep -c '^  ok') checks passed"
     done

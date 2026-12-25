@@ -1,0 +1,56 @@
+# an FM-1 that ran 0.2.1: U01 a scene of its owner's (F07 with the cursor at 118), and the keyboard an octave up.
+# tests/data: that firmware wrote the image and the backup itself
+flash_load build/shots/v021.img
+reboot
+wait 700
+expect slot 16
+expect octave 1
+expect edited 0
+expect p_0 118
+expect p_7 45
+expect p_16 13
+expect p_17 5
+expect p_29 127
+# it sounds as it did: no compressor, no progression
+expect p_30 0
+expect p_34 0
+# nothing is written just because it was read
+wait 3000
+expect store_writes 0
+# another place saved: all sixteen go over in the new form, the old one with them
+turn K1 1
+wait 40
+tap SAVE
+turn SELECT 1
+wait 40
+tap SAVE
+wait 9000
+expect waiting 0
+expect slot 17
+reboot
+wait 700
+expect slot 17
+expect p_0 119
+turn SELECT -1
+wait 40
+expect slot 16
+expect p_0 118
+expect p_34 0
+# a backup made by 0.2.1 goes back in
+turn SELECT 3
+wait 40
+expect slot 19
+wait 9000
+restore tests/data/v021.bak
+wait 400
+expect slot 16
+expect p_0 118
+expect p_34 0
+# and one made now
+backup out:v030.bak
+turn SELECT 2
+wait 9000
+restore out:v030.bak
+wait 400
+expect slot 16
+expect p_0 118

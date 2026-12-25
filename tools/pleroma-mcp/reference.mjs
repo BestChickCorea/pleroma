@@ -38,10 +38,15 @@ For a beat: LOOP, GRID or EUCLID, stretch low, cursor up and to the right, noise
 notes.spread lets grains leap up to that many semitones above the note, on the scale. With LOOP that turns one held key into a tune; +12 or +24 with a pentatonic always sounds sweet. With NONE all grains play the note itself.
 notes.transpose moves everything, before the scale.
 Four notes at most: a fifth takes the oldest one's place.`,
+  chords: `chords.progression plays a chord progression from one held note: that note is home, chord 1, and starts it over. The numbers are steps of the scale: 1-5-6-4 is C G Am F from C in MAJOR, and Cm Gm Ab Fm in MINOR. notes.scale sets the mood; notes.key does nothing while a progression runs. With the scale OFF it is major, or minor if a minor chord is held. DRIFT chooses each next chord itself and never repeats.
+chords.each is how long a chord stays, at rhythm.tempo (in FREE too). chords.type: TRIAD plain, SEVENTH and NINTH richer and jazzier, SUS open and undecided, FIFTH hard and neutral. chords.voicing: SMOOTH moves as little as it can, WIDE spreads low and high, BLOCK slides the whole shape, as in house music.
+Bright and familiar: 1-5-6-4, 1-6-4-5, 1-4. Wistful: 6-4-1-5. Epic, in MINOR: 1-6-3-7, 1-7-6-7. Flamenco, in MINOR or PHRYGIAN: 1-7-6-5. Jazz: 2-5-1 with SEVENTH or NINTH, CIRCLE. Ambient: DRIFT with NINTH, 4 BARS. Also CANON and 12 BARS.
+To play one: set it, then play_chord with one note, such as notes ["C3"], and hold.`,
   waves: `The wavetable engine takes only the lit waves, each grain the one nearest its own in brightness, so the map stays true. Families of eight: CLASSIC (sine to saw), PULSE, ORGAN, VOCAL, CHANT, GLASS, WIRE, HOLLOW, STRING, REED, SYNC, PHASE, FOLD, TORN, CHIP, BITS.
 Soft: ORGAN, HOLLOW, CLASSIC. Human: VOCAL, CHANT. Bright and thin: GLASS, WIRE, REED. Aggressive: SYNC, FOLD, TORN. 8-bit: CHIP, BITS, PULSE.
 It is only heard with WAVETABLE among the engines.`,
-  effects: `In this order: fx.drive (to 30 warms, over 60 dirt), fx.crush (an old sampler: 20 to 40 grit, over 70 broken), fx.echo (two tapes that wobble), fx.space (the room; over 90 is a cathedral). Each is OFF at 0. level is the scene's loudness: turn it down when raising drive or rate.`,
+  effects: `In this order: fx.drive (to 30 warms, over 60 dirt), fx.crush (an old sampler: 20 to 40 grit, over 70 broken), fx.echo (two tapes that wobble), fx.space (the room; over 90 is a cathedral). Each is OFF at 0. level is the scene's loudness: turn it down when raising drive or rate.
+Last comes fx.compress, which evens out loud and quiet: 30 to 50% is gentle, over 80% dense, and brings up echoes and tails; OFF is the most lively. A limiter after it is always on, so nothing clips.`,
   words: `What people ask for, and what usually does it. Move a little, then ask.
 - darker: map.x down 30 to 60. brighter: up. softer, calmer: map.y down. harsher, busier: map.y up.
 - warmer: map.x down a little, fx.drive 20 to 30, fx.crush off.
@@ -53,6 +58,8 @@ It is only heard with WAVETABLE among the engines.`,
 - lo-fi: fx.crush 40, fx.drive 30, PULSE or CHIP waves.
 - more human: engines VOICE and WAVETABLE, waves VOCAL and CHANT.
 - metallic: engine FM alone or with PLUCK. wooden: PLUCK alone, map.y about 90.
+- more even, fuller, punchy as a record: fx.compress up. more dynamic: down.
+- sadder: notes.scale MINOR. happier: MAJOR. more harmony, a song: chords.progression.
 - quieter, louder: level.`,
   recipes: `Start each with start_plain or a scene near it, then play_chord to hear it.
 - Slow pad: pick CHAIN, grain.rate 12/S, grain.stretch FULL, map.x 90, map.y 60, map.scatter 35, move WANDER, move.speed 10, fx.space 90, fx.echo 40.
@@ -61,11 +68,13 @@ It is only heard with WAVETABLE among the engines.`,
 - Broken radio: engines all but PLUCK, waves CHIP and BITS, rhythm EUCLID, steps 16, hits 9, map.x 170, map.y 190, map.scatter 85, loop.change 30%, fx.drive 70, fx.crush 70.
 - Sub groove: engines FM and WAVETABLE, waves CLASSIC and ORGAN, map.x 35, map.y 45, map.scatter 30, rhythm GRID, step 1/8, notes.transpose -12, grain.stretch 70%, fx.drive 50.
 - Choir: engines VOICE and WAVETABLE, waves VOCAL and CHANT, pick CHAIN, grain.rate 30/S, grain.clocks OWN, grain.stretch 94%, map.x 90, map.y 80, move ORBIT, move.speed 15, fx.space 90, level 80.
+- House chords: engines FM and WAVETABLE, pick LOOP, rhythm EUCLID, steps 16, hits 7, rhythm.tempo 122, scale MINOR, chords.progression 1-7-6-7, chords.type NINTH, chords.voicing BLOCK, grain.stretch 25%, map.x 110, map.y 80, fx.compress 60%.
+- Endless hymn: engines VOICE and WAVETABLE, waves ORGAN and CHANT, pick CHAIN, grain.rate 20/S, grain.stretch FULL, map.x 90, map.y 40, scale MAJOR, chords.progression DRIFT, chords.each 2 BARS, chords.type NINTH, chords.voicing WIDE, fx.space 100.
 - Hand percussion: engines PLUCK and NOISE, pick LOOP, rhythm EUCLID, steps 8, hits 5, map.x 160, map.y 200, map.scatter 60, grain.stretch NATURAL, rhythm.swing 35%.
 - Gliding lead: pick SMOOTH, move ORBIT, move.speed 20, move.size 85, fx.echo 45, fx.space 60; one note at a time.`,
   trouble: `- Silent: no note is held and PLAY is off (play_chord), MASTER is down, or level is 0.
 - fm1_status says some notes were left out, or notes drop: it is too busy. Lower grain.rate, fx.space, or play fewer notes.
-- A control does nothing: it depends on another. grain.rate needs rhythm FREE; tempo, step and swing need GRID or EUCLID; euclid.* needs EUCLID; loop.change needs pick LOOP; move.speed and move.size need move.
+- A control does nothing: it depends on another. grain.rate needs rhythm FREE; tempo, step and swing need GRID or EUCLID (tempo also times a chord progression); chords.* need a progression; euclid.* needs EUCLID; loop.change needs pick LOOP; move.speed and move.size need move.
 - "Kept, not written yet": a save waits for silence, so stop the sound and wait before switching off.
 - The FM-1 isn't found: it must run Pleroma 0.2 or later. On Windows only one program can use its MIDI port: close the installer page.`,
 };

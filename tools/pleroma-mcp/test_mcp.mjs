@@ -28,7 +28,7 @@ check((await rpc('nonsense')).error.code === -32601 && (await rpc('tools/call', 
 
 await tool('fm1_status', {}, /Scene F01 FIRST LIGHT\.\nSilent[^]*neither dark nor bright, fairly calm[^]*both cores/, { not: /not saved|undefined|NaN/ });
 const all = await tool('list_parameters', {}, /map\.x = 120; 0 to 255\. Where on the map.*\[HOME, KNOB 1\][^]*settings\.screen_speed = AUTO; AUTO, SAFE 12 MHZ, FAST.*\[GLO, line 6\]/, { not: /undefined|NaN/ });
-check(all.split('\n').length === 36, '36 controls');
+check(all.split('\n').length === 41, '41 controls');
 await tool('list_parameters', { search: 'zebra' }, /Nothing matches/, no);
 await tool('describe_sound', {}, /F01 FIRST LIGHT\nmap\.x = 120\n[^]*rhythm\.tempo = 120 \(not heard now\)[^]*wavetables lit: all 128$/, { not: /saved:|undefined/ });
 
@@ -47,6 +47,10 @@ await tool('fm1_status', { colour: 1 }, /takes no "colour"/, no);
 await tool('describe_sound', {}, /pick = CHAIN \(saved: LOOP\)/);
 
 await tool('set_parameters', set(['notes.scale', 'maj']), /MIN PENTA -> MAJOR$/); await tool('undo', {}, /notes\.scale/);
+
+/* other words for them */
+await tool('set_parameters', set(['Reverb', 70], ['delay', 'off'], ['compression', '30%'], ['chord progression', '1-5-6-4']), /fx\.space: 45 -> 70\nfx\.echo: 6[34] -> OFF\nfx\.compress: 50% -> 30%\nchords\.progression: OFF -> 1-5-6-4$/);
+await tool('undo', {}, /fx\.space/);
 
 /* undo, step by step, to where it began */
 await tool('undo', {}, /Taken back: rhythm\.tempo\. 2 more/); await tool('undo', {}, /1 more/); await tool('undo', {}, /Taken back: grain\.rate.*\.$/);
@@ -77,6 +81,9 @@ await tool('play_chord', { chord: 'Cm7', seconds: 0.5 }, /Played C3 D#3 G3 A#3 f
 await tool('play_chord', { chord: 'F# minor', octave: 4, hold: true }, /Playing F#4 A4 C#5 by itself/); await tool('fm1_status', {}, /3 notes sounding, playing by itself/);
 await tool('play_chord', { notes: ['C2', 'Bb3'], hold: true }, /C2 A#3/); await tool('fm1_status', {}, /2 notes sounding/);
 await tool('new_loop', {}, /Eight new steps/);
+await tool('play_chord', { chord: 'G', seconds: 0.5 }, /Playing G3 B3 D4 by itself, until stop\. PLAY was on already, so it doesn't end after 0\.5 seconds/); await tool('fm1_status', {}, /3 notes sounding, playing by itself/); await tool('stop', {}, /Silent/);
+await tool('set_parameters', set(['chords.voicing', 'wide']), /isn't heard now: it needs a chords\.progression/); await tool('set_parameters', set(['chords', 'drift'], ['chords.type', 'ninth']), /OFF -> DRIFT/);
+await tool('play_chord', { notes: ['D3'], hold: true }, /The progression DRIFT runs from D3/); await tool('fm1_status', {}, /4 notes sounding[^]*Chords: DRIFT, 1 bar each/); await tool('undo', {}, /chords/); await tool('undo', {}, /voicing/);
 await tool('stop', {}, /Silent/); await tool('fm1_status', {}, /Silent/);
 await tool('play_chord', { chord: 'H7' }, /no chord/, no); await tool('play_chord', { notes: ['C3', 'D3', 'E3', 'F3', 'G3'] }, /four notes at most/, no); await tool('play_chord', {}, /no chord/, no);
 await tool('set_parameters', set(['settings.midi_channel', 5]), /ALL -> 5/); await tool('play_chord', { chord: 'C', hold: true }, /C3 E3 G3/); await tool('fm1_status', {}, /3 notes/); await tool('stop', {}, /Silent/); await tool('undo', {}, /midi_channel/);

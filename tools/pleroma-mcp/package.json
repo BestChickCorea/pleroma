@@ -1,6 +1,6 @@
 {
   "name": "pleroma-assistant",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "An MCP server for an M-VAVE FM-1 running Pleroma: an assistant moves over the map, plays chords and shapes the sound, live over USB MIDI.",
   "license": "MPL-2.0",
   "type": "module",

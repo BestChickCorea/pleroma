@@ -7,7 +7,7 @@ import { Pleroma } from '../web/control/pl.js';
 const link = simLink(process.argv[2]), pl = await new Pleroma(link).open();
 let n = 0, fails = 0;
 const check = (ok, what) => { n++; if (!ok) { fails++; console.log(`  FAIL ${what}`); } };
-check(pl.controls.length === 36 && new Set(pl.controls.map(c => c.key)).size === 36, '36 controls, each by a name of its own');
+check(pl.controls.length === 41 && new Set(pl.controls.map(c => c.key)).size === 41, '41 controls, each by a name of its own');
 for (const c of pl.controls) {
   check(c.label && c.lo < c.hi, `${c.key}: a label and a range`);
   check(c.help || c.key === 'engines', `${c.key}: words`);
@@ -35,6 +35,13 @@ check(!(await pl.state()).comparing && pl.get('fx.drive') === 99, 'B: the edit, 
 await pl.save(2, 'my name'); link.run(1500); st = await pl.state();
 check(st.slot === 18 && st.name === 'MY NAME' && !st.edited && !st.unwritten, 'saved as U03, and written');
 check((await pl.names())[18] === 'U03 MY NAME', 'its name in the list');
+
+/* hits stop at the steps, whichever is set; a progression from the computer; a plain scene's name */
+await pl.set([['euclid.steps', 5]]); check((await pl.set([['euclid.hits', 16]]))[0] === 5, 'hits stop at the steps');
+await pl.set([['chords.progression', 3], ['chords.each', 0]]); await pl.press('PLAY'); link.run(100); st = await pl.state();
+check(st.notes === 4 && st.playing, 'a progression plays'); await pl.press('PLAY');
+await pl.press('SAVE', true); await pl.read(); st = await pl.state();
+check(st.name === 'INIT' && pl.get('fx.compress') === 0 && pl.get('chords.progression') === 0, 'a plain scene is INIT, with nothing on it'); await pl.load(18);
 
 /* the wavetables */
 let lit = Array(128).fill(0); lit[5] = lit[127] = 1;

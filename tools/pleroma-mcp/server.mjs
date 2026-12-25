@@ -63,8 +63,12 @@ async function words(c) {
 const engineNames = v => ENGINES.filter((_, e) => v >> e & 1).join(' ');
 const reads = async (c, v = pl.get(c)) => (c.key === 'engines' ? engineNames(v) : (await words(c))[v - c.lo]);
 const list = x => (Array.isArray(x) ? x : String(x).split(/[\s,+&]+/)).map(s => String(s).trim().toUpperCase()).filter(s => s && s !== 'AND');
+/* other words for some of them */
+const ALSO = { reverb: 'fx.space', room: 'fx.space', hall: 'fx.space', ambience: 'fx.space', delay: 'fx.echo', distortion: 'fx.drive', overdrive: 'fx.drive', saturation: 'fx.drive', bitcrush: 'fx.crush', bitcrusher: 'fx.crush', 'lo-fi': 'fx.crush',
+  compression: 'fx.compress', compressor: 'fx.compress', volume: 'level', loudness: 'level', bpm: 'rhythm.tempo', brightness: 'map.x', cutoff: 'map.x', noisiness: 'map.y', density: 'grain.rate', length: 'grain.stretch', sustain: 'grain.stretch',
+  chords: 'chords.progression', 'chord progression': 'chords.progression', chord: 'chords.type', root: 'notes.key' };
 function find(k) {
-  const key = String(k).trim().toLowerCase(), c = pl.byKey.get(key) ?? pl.controls.find(q => q.label.toLowerCase() === key || q.key.replace(/^.*\./, '') === key);
+  const said = String(k).trim().toLowerCase(), key = ALSO[said] ?? said, c = pl.byKey.get(key) ?? pl.controls.find(q => q.label.toLowerCase() === key || q.key.replace(/^.*\./, '') === key);
   if (c) return c;
   const w = key.split(/[^a-z0-9]+/).filter(x => x.length > 2), near = pl.controls.filter(q => w.some(x => `${q.key} ${q.label.toLowerCase()}`.includes(x))).map(q => q.key).slice(0, 8);
   throw new Error(`There is no "${k}".${near.length ? ` Did you mean ${near.join(', ')}?` : ' list_parameters has them all.'}`);
@@ -131,10 +135,12 @@ async function change(what, sets, tell = true) {
   keep(what, before);
   return tell ? Promise.all(sets.map(async ([c], i) => `${c.key}: ${was[i]} -> ${await reads(c, got[i])}`)) : got;
 }
+/* which chord progression runs, 0 none (Pleroma before 0.3 has none) */
+const progression = () => (pl.byKey.has('chords.progression') ? pl.get('chords.progression') : 0);
 /* what a control needs before it is heard */
 function idle(c) {
-  const r = pl.get('rhythm'), p = pl.get('pick'), need = {
-    'grain.rate': (r !== 0 && 'rhythm FREE') || (p === 3 && 'pick other than SMOOTH'), 'rhythm.tempo': !r && 'rhythm GRID or EUCLID', 'rhythm.step': !r && 'rhythm GRID or EUCLID', 'rhythm.swing': !r && 'rhythm GRID or EUCLID', 'euclid.accent': !r && 'rhythm GRID or EUCLID',
+  const r = pl.get('rhythm'), p = pl.get('pick'), g = progression(), need = {
+    'grain.rate': (r !== 0 && 'rhythm FREE') || (p === 3 && 'pick other than SMOOTH'), 'rhythm.tempo': !r && !g && 'rhythm GRID or EUCLID, or a chord progression', 'chords.each': !g && 'a chords.progression', 'chords.type': !g && 'a chords.progression', 'chords.voicing': !g && 'a chords.progression', 'notes.key': g && 'chords.progression OFF: with one, the lowest key held is the key', 'rhythm.step': !r && 'rhythm GRID or EUCLID', 'rhythm.swing': !r && 'rhythm GRID or EUCLID', 'euclid.accent': !r && 'rhythm GRID or EUCLID',
     'euclid.steps': r !== 2 && 'rhythm EUCLID', 'euclid.hits': r !== 2 && 'rhythm EUCLID', 'euclid.rotate': r !== 2 && 'rhythm EUCLID', 'move.speed': !pl.get('move') && 'move ORBIT or WANDER', 'move.size': !pl.get('move') && 'move ORBIT or WANDER',
     'loop.change': p !== 0 && 'pick LOOP', 'map.scatter': p === 3 && 'pick other than SMOOTH', 'grain.stretch': p === 3 && 'pick other than SMOOTH' }[c.key];
   return need ? `${c.key} isn't heard now: it needs ${need}.` : '';
@@ -146,7 +152,7 @@ const statusText = async () => {
   const st = await pl.state(), names = await pl.names(), g = async k => reads(pl.control(k));
   return [`Pleroma ${pl.version.toLowerCase()}${pl.link.level ? ' (the firmware in the emulator, not an FM-1)' : ''}. Scene ${names[st.slot]}${st.comparing ? ', and the SAVED version is playing for comparing: the person\'s own is kept' : st.edited ? ', changed and not saved' : ''}.`,
     `${st.notes ? `${st.notes} note${st.notes > 1 ? 's' : ''} sounding${st.playing ? ', playing by itself' : st.latch ? ', latched' : ''}` : 'Silent: no note is held (play_chord starts it)'}. Cursor at ${pl.get('map.x')}, ${pl.get('map.y')} of 255: ${place(pl.get('map.x'), pl.get('map.y'))}${pl.get('move') ? `, moving by itself (${await g('move')}), now at ${st.x}, ${st.y}` : ''}.`,
-    `Picking: ${await g('pick')}. Rhythm: ${await g('rhythm')}${pl.get('rhythm') ? ` at ${await g('rhythm.tempo')} BPM` : `, ${await g('grain.rate')}`}. Engines: ${await g('engines')}. Scale: ${pl.get('notes.scale') ? `${await g('notes.key')} ${await g('notes.scale')}` : 'off'}.`,
+    `Picking: ${await g('pick')}. Rhythm: ${await g('rhythm')}${pl.get('rhythm') ? ` at ${await g('rhythm.tempo')} BPM` : `, ${await g('grain.rate')}`}. Engines: ${await g('engines')}. Scale: ${pl.get('notes.scale') ? `${progression() ? '' : `${await g('notes.key')} `}${await g('notes.scale')}` : 'off'}.${progression() ? ` Chords: ${await g('chords.progression')}, ${(await g('chords.each')).toLowerCase()} each, in the key of the lowest note held.` : ''}`,
     `The FM-1 is ${st.cpu}% busy, on ${st.cores === 2 ? 'both cores' : 'one core'}. Its screen is on the ${PAGES[st.page]?.[0] ?? ''} page${st.saving ? ', with the save page open' : ''}.`,
     st.unwritten ? 'Something kept waits for silence before it is written: they shouldn\'t switch off yet.' : '', st.message ? `On its screen: ${st.message}` : ''].filter(Boolean).join('\n');
 };
@@ -212,19 +218,21 @@ const TOOLS = [
   { name: 'play_chord', title: 'Play a chord', description: 'Plays up to four notes for the person to hear: "chord" as Cm7, F# minor or D sus2, or "notes" as ["C3", "G3"]. With "hold" it goes on by itself until stop, or until they press PLAY/STOP. Otherwise for "seconds".',
     props: { chord: { type: 'string' }, notes: { type: 'array', minItems: 1, maxItems: 4, items: { type: 'string' } }, octave: { type: 'integer', minimum: 0, maximum: 6, description: 'the root\'s, where none is given (default 3)' }, seconds: { type: 'number', minimum: 0.2, maximum: 30, description: 'default 4' }, hold: { type: 'boolean' } },
     async run(a) {
-      const ns = notesOf(a), said = ns.map(noteName).join(' ');
-      if (a.hold) {
-        if (!(await pl.state()).playing) { await pl.press('PLAY'); await wait(40); }
+      const ns = notesOf(a), said = ns.map(noteName).join(' '), st = await pl.state(), prog = progression();
+      const follow = prog ? ` The progression ${await reads(pl.control('chords.progression'))} runs from ${noteName(Math.min(...ns))}, the lowest: the chords are its own.` : '';
+      const goes = !a.hold && (st.playing || st.latch);         // (the FM-1 keeps what is played: a chord for some seconds can't end)
+      if (a.hold || goes) {
+        if (!st.playing && !goes) { await pl.press('PLAY'); await wait(40); }
         for (const n of ns) midi(0x90, n, 100);
         await wait(80);
         for (const n of ns) midi(0x80, n, 0);
         await wait(60);
-        return `Playing ${said} by itself, until stop.${pl.get('notes.scale') ? ' The scale is on, so notes outside it move into it.' : ''}`;
+        return `Playing ${said} by itself, until stop.${goes ? ` ${st.playing ? 'PLAY' : 'The latch'} was on already, so it doesn't end after ${a.seconds ?? 4} seconds.` : ''}${follow}${pl.get('notes.scale') && !prog ? ' The scale is on, so notes outside it move into it.' : ''}`;
       }
       const s = Math.min(30, Math.max(0.2, a.seconds ?? 4));
       for (const n of ns) midi(0x90, n, 100);
       try { await wait(s * 1000); } finally { for (const n of ns) midi(0x80, n, 0); }
-      return `Played ${said} for ${s} seconds. Ask the person how it sounded: you can't hear it.`;
+      return `Played ${said} for ${s} seconds.${follow} Ask the person how it sounded: you can't hear it.`;
     } },
   { name: 'stop', title: 'Stop the sound', description: 'Lets go of everything: what plays by itself, latched and held notes. Everything falls silent.', props: {}, async run() { await pl.press('REC', true); await wait(50); return 'Silent.'; } },
   { name: 'new_loop', title: 'Deal a new loop', description: 'Eight new grains for LOOP. The old ones are gone: undo doesn\'t bring them back.', props: {}, async run() { await pl.press('REC'); return pl.get('pick') ? 'Dealt, but heard only with pick LOOP.' : 'Eight new steps.'; } },

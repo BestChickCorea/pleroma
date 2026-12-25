@@ -1,0 +1,116 @@
+# the chords (ARP's third page), the levels (FX's second), and what 0.3.0 put right
+wait 700
+tap ARP
+tap ARP
+tap ARP
+expect page 10
+tap ARP
+expect page 3
+tap FX
+expect page 6
+tap FX
+expect page 11
+tap FX
+expect page 6
+# off: one key is one note
+key 7 down 100 0
+wait 60
+expect notes 1
+expect low 60
+key 7 up
+wait 60
+# 1-5-6-4: one key is home, and the chords follow it
+tap ARP
+tap ARP
+tap ARP
+turn K1 3
+turn K2 -2
+turn K4 2
+wait 60
+expect p_30 3
+expect p_31 0
+expect p_33 2
+key 7 down 100 0
+wait 100
+expect notes 4
+expect low 60
+expect chord 1
+wait 500
+expect chord 5
+expect low 67
+wait 500
+expect chord 6
+wait 500
+expect chord 4
+expect low 65
+wait 500
+expect chord 1
+key 7 up
+wait 60
+expect notes 0
+# PLAY keeps it going, another key is another home, and it stops
+tap PLAY
+wait 60
+expect notes 4
+key 9 down 100 0
+wait 40
+key 9 up
+wait 60
+expect low 62
+expect chord 1
+# off while it plays: the key's own note
+turn K1 -3
+wait 60
+expect p_30 0
+expect notes 1
+expect low 62
+turn K1 1
+wait 60
+expect notes 4
+tap PLAY
+wait 60
+expect notes 0
+expect play 0
+# SEL + KNOB 4 is the tempo here too
+press SEL
+turn K4 5
+release SEL
+wait 40
+expect p_13 >120
+# the scene's compressor
+tap FX
+tap FX
+expect p_34 50
+turn K1 -1
+wait 40
+expect p_34 49
+# hits stop at the steps
+tap ARP
+tap ARP
+expect page 4
+turn K1 -1
+wait 300
+expect p_16 15
+turn K2 1
+turn K2 1
+turn K2 1
+turn K2 1
+turn K2 1
+turn K2 1
+turn K2 1
+turn K2 1
+turn K2 1
+turn K2 1
+turn K2 1
+turn K2 1
+wait 60
+expect p_17 15
+# a plain scene is INIT, with nothing squeezed
+expect init 0
+press SEL
+tap SAVE
+release SEL
+wait 60
+expect init 1
+expect p_34 0
+expect p_30 0

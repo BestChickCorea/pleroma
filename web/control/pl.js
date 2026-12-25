@@ -12,7 +12,8 @@ const ACT = { load: 1, save: 2, press: 3 };
 export const BUTTONS = ['FX', 'SEL', 'ENV', 'LFO', 'EDIT', 'GLO', 'HOME', 'SAVE', 'ARP', 'SEQ', 'PLAY', 'REC', 'OCT-', 'OCT+'];
 /* the FM-1's pages (PG_*), and the way to each */
 export const PAGES = [['Map', 'HOME'], ['Grains', 'ENV'], ['Movement', 'LFO'], ['Rhythm', 'ARP'], ['Pattern', 'ARP twice'], ['Notes', 'SEQ'],
-  ['Effects', 'FX'], ['Engines', 'EDIT'], ['Wavetables', 'EDIT twice'], ['Settings', 'GLO']];
+  ['Effects', 'FX'], ['Engines', 'EDIT'], ['Wavetables', 'EDIT twice'], ['Settings', 'GLO'],
+  ['Chords', 'ARP three times'], ['Levels', 'FX twice']];
 const two = v => [(v >> 7) & 127, v & 127], val = v => two(v + 8192), num = (d, i) => (d[i] << 7) | d[i + 1];
 const str = d => String.fromCharCode(...d);
 const cstrs = d => str(d).split('\0');

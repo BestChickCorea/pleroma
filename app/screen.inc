@@ -220,6 +220,77 @@ static void v_fx(void)
         was = y;
     }
 }
+/* a chord's name as it sounds: G, Am, Bdim, C5. The note large; what follows it in FONT_B, which has small letters */
+static void chord_name(uint32_t deg, char *t, char *q)
+{
+    *q = 0;
+    static const char *const N[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
+    const uint32_t m = pl_prog_scale(&cur, eng.minor), r = pl_degree(m, deg), third = pl_degree(m, deg + 2u) - r, fifth = pl_degree(m, deg + 4u) - r;
+    put(t, N[(eng.home + r + cur.p[P_SHIFT]) % 12u]);
+    if (cur.p[P_CHORD] == CH_FIFTH) put(q, "5");
+    else if (cur.p[P_CHORD] == CH_SUS) put(q, "sus");
+    else if (third < 4u) put(q, fifth < 7u ? "dim" : "m");
+    else if (fifth > 7u) put(q, "+");
+}
+static void draw_chord(int32_t x, int32_t y, int32_t w, const felucca_font_t *f, int32_t low, uint32_t deg, uint16_t col)
+{
+    char t[4], q[4];
+    chord_name(deg, t, q);
+    if (text_w(f, t) + 2 + text_w(&FONT_B, q) > w)
+        f = &FONT_B, y += low, low = 0;
+    cv_text(x, y, f, t, col);
+    cv_text(x + text_w(f, t) + (f == &FONT_B ? 0 : 2), y + low, &FONT_B, q, col);
+}
+static void v_chords(void)               /* the progression, the chord now lit and filling as its time goes */
+{
+    const uint32_t n = pl_prog_len(cur.p[P_PROG]), wide = n < 4u ? n : 4u, rows = n ? (n + 3u) / 4u : 1u;
+    const int playing = pl_gated(&eng) && eng.prog;
+    const float at = fm_clampf(eng.pg_pos / (float)(48u << cur.p[P_EACH]), 0.0f, 1.0f);
+    uint32_t i;
+    if (cur.p[P_PROG] == PROG_OFF) {
+        cv_text(8, 30, &FONT_M, "OFF", C_GRAY);
+        wrap(8, 62, 224, &FONT_XS, 14, 2, "KNOB 1 chooses a progression. Then hold one key, or press PLAY.", C_GRAY);
+        return;
+    }
+    if (!n) {                            /* DRIFT: it decides as it goes */
+        cv_rect(8, 18, 224, 84, C_LINE);
+        cv_rect(8, 96, (int32_t)(playing ? 224.0f * at : 0.0f), 6, C_HI);
+        draw_chord(20, 40, 200, &FONT_L, 13, eng.pg_deg, playing ? C_WHITE : C_GRAY);
+        return;
+    }
+    for (i = 0; i < n; i++) {
+        const int32_t w = 224 / (int32_t)wide, h = 88 / (int32_t)rows, x = 8 + (int32_t)(i % 4u) * w, y = 16 + (int32_t)(i / 4u) * h;
+        const int now = playing && eng.pg_i == i;
+        cv_rect(x, y, w - 3, h - 3, now ? C_DIM : C_LINE);
+        draw_chord(x + 4, y + (h - (rows == 1u ? 26 : 16)) / 2, w - 9, rows == 1u ? &FONT_M : &FONT_B, rows == 1u ? 6 : 0, pl_prog_degree(cur.p[P_PROG], i), now ? C_WHITE : C_HI);
+        if (now) {
+            cv_rect(x, y + h - 6, (int32_t)((float)(w - 3) * at), 3, C_WHITE);
+            frame(x, y, w - 3, h - 3, C_WHITE);
+        }
+    }
+}
+static void v_levels(void)               /* how loud it is, and what the compressor and the limiter do about it */
+{
+    static const char *const N[3] = {"OUT", "COMPRESSOR", "LIMITER"};
+    const float db[3] = {6.02f * fm_log2f(eng.peak + 1e-4f), 6.02f * fm_log2f(eng.squeeze + 1e-4f), 6.02f * fm_log2f(eng.held_back + 1e-4f)};
+    uint32_t i;
+    char t[16];
+    for (i = 0; i < 3u; i++) {
+        const int32_t y = 16 + (int32_t)i * 33, d = (int32_t)(db[i] < 0.0f ? db[i] - 0.5f : db[i] + 0.5f);
+        cv_text(8, y, &FONT_T, N[i], C_GRAY);
+        if (i && !d) put(t, "0 DB");
+        else put(put_n(d > 0 ? put(t, "+") : t, d < -60 ? -60 : d), " DB");
+        cv_text(232 - text_w(&FONT_T, t), y, &FONT_T, t, C_WHITE);
+        cv_rect(8, y + 13, 224, 12, C_LINE);
+        if (!i) {                        /* from -48 dB */
+            cv_rect(8, y + 13, (int32_t)(fm_clampf((db[0] + 48.0f) * (1.0f / 48.0f), 0.0f, 1.0f) * 224.0f), 12, C_HI);
+        } else {                         /* up is right of the middle, down is left: 15 dB each way */
+            const int32_t w = (int32_t)(fm_clampf(db[i] * (1.0f / 15.0f), -1.0f, 1.0f) * 112.0f);
+            cv_rect(w < 0 ? 120 + w : 120, y + 13, w < 0 ? -w : w, 12, C_HI);
+            cv_rect(120, y + 11, 1, 16, C_GRAY);
+        }
+    }
+}
 static const char *const ENG_NAME[PL_ENGINES] = {"FM", "WAVETABLE", "PLUCK", "NOISE", "VOICE"};
 static const char *const ENG_SAYS[PL_ENGINES] = {"METAL, BELLS, BASS", "THE SHAPES YOU LIGHT", "STRINGS, WOOD, SNARES", "BREATH, HISS, CRUNCH", "VOWELS"};
 static void v_engines(void)
@@ -304,12 +375,13 @@ static void v_save(void)
         cv_text(x + 3, 61, &FONT_B, c, C_WHITE);
     }
 }
-static const char *const PAGE[NPAGES] = {"", "GRAIN", "MOVEMENT", "RHYTHM", "PATTERN", "NOTES", "EFFECTS", "ENGINES", "WAVETABLES", ""};
+static const char *const PAGE[NPAGES] = {"", "GRAIN", "MOVEMENT", "RHYTHM", "PATTERN", "NOTES", "EFFECTS", "ENGINES", "WAVETABLES", "", "CHORDS", "LEVELS"};
 static const char *const WORDS[NPAGES] = {"", "How each grain dies away, how the loop changes, how a chord keeps time.",
-    "PRESETS chooses this from any page. The square is where you put the cursor.", "When grains come. ARP again for the pattern.",
-    "EUCLID's pattern. ARP again for the tempo.", "Keeps notes in a key, and lets grains leap about in it. With LOOP that makes a tune.",
-    "Each is off at 0. They come in this order.", "KNOB 1 which, KNOB 2 on or off. EDIT again: the wavetables.",
-    "The WAVETABLE grains use the lit ones. All 128 are on board.", ""};
+    "PRESETS chooses this from any page. The square is where you put the cursor.", "When grains come. ARP again: the pattern, then the chords.",
+    "EUCLID's pattern. ARP again for the chords.", "Keeps notes in a key, and lets grains leap about in it. With LOOP that makes a tune.",
+    "Each is off at 0. They come in this order. FX again: the levels.", "KNOB 1 which, KNOB 2 on or off. EDIT again: the wavetables.",
+    "The WAVETABLE grains use the lit ones. All 128 are on board.", "",
+    "Hold one key: it is home, and the chords follow. ARP again for the tempo.", "How loud, and how even. FX again for the effects."};
 static const char *const PICK_SAYS[PICKS] = {"LOOP: eight grains, over and over. Now and then one changes. REC deals new ones.",
     "CHAIN: each grain is chosen to sound like the one before it.", "SCATTER: any in the circle, the middle more often.",
     "SMOOTH: no grains. One steady voice a note glides over the map."};
@@ -327,6 +399,8 @@ static void page_body(void)
     case PG_FX: v_fx(); break;
     case PG_ENGINES: v_engines(); break;
     case PG_WAVES: v_waves(); break;
+    case PG_CHORDS: v_chords(); break;
+    case PG_LEVELS: v_levels(); break;
     default: v_glo(); break;
     }
 }
@@ -366,7 +440,7 @@ static void cell(uint32_t i, const char **name, char *t, int32_t *id)
 }
 static int plain_scale(int32_t id)       /* a number with a more and a less: it gets a bar */
 {
-    return id != P_KEY && id != P_SCALE && id != P_DIV && PARAM[id].max - PARAM[id].min > 4;
+    return id != P_KEY && id != P_SCALE && id != P_DIV && id != P_PROG && PARAM[id].max - PARAM[id].min > 4;
 }
 static void draw_foot(uint32_t now)
 {

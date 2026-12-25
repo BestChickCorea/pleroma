@@ -213,6 +213,135 @@ int main(int argc, char **argv)
         for (i = 0; i < 344 * 25; i++) pl_block(&e);
         OK(pl_quiet(&e), "scene %s never ends", sc.name);
     }
+    /* chords: known ones, by name */
+    plain();
+    {
+        uint8_t c[4];
+        static const struct { uint8_t scale, minor, home, deg, kind, how, n, c[4]; } WANT[] = {
+            {1, 0, 48, 0, CH_TRIAD, VO_BLOCK, 4, {48, 52, 55, 60}}, {1, 0, 48, 4, CH_SEVENTH, VO_BLOCK, 4, {55, 59, 62, 65}},     /* C; G7 */
+            {2, 0, 48, 0, CH_NINTH, VO_BLOCK, 4, {48, 51, 58, 62}}, {2, 0, 45, 5, CH_TRIAD, VO_BLOCK, 4, {53, 57, 60, 65}},       /* Cm9; F in A minor */
+            {0, 0, 48, 5, CH_TRIAD, VO_BLOCK, 4, {57, 60, 64, 69}}, {0, 1, 48, 5, CH_TRIAD, VO_BLOCK, 4, {56, 60, 63, 68}},       /* no scale: Am after C, Ab after Cm */
+            {8, 0, 48, 3, CH_TRIAD, VO_BLOCK, 4, {53, 57, 60, 65}}, {1, 0, 48, 0, CH_SUS, VO_BLOCK, 4, {48, 53, 55, 60}},         /* F in C's major penta; Csus4 */
+            {1, 0, 48, 4, CH_FIFTH, VO_BLOCK, 3, {55, 62, 67, 0}}, {1, 0, 48, 0, CH_TRIAD, VO_SMOOTH, 4, {48, 55, 60, 64}},
+            {1, 0, 48, 4, CH_TRIAD, VO_SMOOTH, 4, {43, 55, 59, 62}}, {1, 0, 48, 0, CH_TRIAD, VO_WIDE, 4, {36, 55, 64, 72}}};
+        for (k = 0; k < sizeof WANT / sizeof *WANT; k++) {
+            e.s.p[P_SCALE] = WANT[k].scale, e.s.p[P_CHORD] = WANT[k].kind, e.s.p[P_VOICING] = WANT[k].how;
+            i = pl_chord(&e.s, WANT[k].minor, WANT[k].home, WANT[k].deg, c);
+            OK(i == WANT[k].n && !memcmp(c, WANT[k].c, i), "chord %u is %u %u %u %u", k, c[0], c[1], c[2], c[3]);
+        }
+        /* all of them: on the scale, in order, in range, and SMOOTH's upper notes move by an octave's worth at most */
+        for (s = 0; s < PL_SCALES; s++) for (k = 0; k < CHORDS; k++) for (t = 0; t < VOICINGS; t++) for (i = 0; i < 128 * 7; i++) {
+            const uint32_t home = i / 7, m = (e.s.p[P_SCALE] = (uint8_t)s, pl_prog_scale(&e.s, i & 1));
+            uint32_t q, n, good = 1;
+            e.s.p[P_CHORD] = (uint8_t)k, e.s.p[P_VOICING] = (uint8_t)t;
+            n = pl_chord(&e.s, i & 1, home, i % 7, c);
+            for (q = 0; q < n; q++) {
+                good &= c[q] <= 120 && m >> ((c[q] + 120 - home % 12) % 12) & 1;
+                if (q && home > 30 && home < 80) good &= c[q] > c[q - 1] && (t != VO_SMOOTH || (c[q] >= home + 7 && c[q] < home + 19));
+            }
+            OK(good && n == (k == CH_FIFTH ? 3u : 4u) && __builtin_popcount(m) == 7, "scale %u chord %u voicing %u home %u degree %u: %u %u %u %u", s, k, t, home, i % 7, c[0], c[1], c[2], c[3]);
+        }
+    }
+    /* a progression: every chord as long as it says, changed exactly with the first grain of its bar, in every rhythm */
+    for (k = 0; k < 9 * 6; k++) {
+        const uint32_t div = k % 9, own = k / 9 & 1, rhy = k / 18;                 /* FREE, GRID, EUCLID */
+        uint32_t was, chords = 0, wrong = 0, late = 0;
+        double at = 0;
+        plain();
+        e.s.p[P_PROG] = 3, e.s.p[P_SCALE] = 1, e.s.p[P_EACH] = 1, e.s.p[P_TEMPO] = 150, e.s.p[P_RHYTHM] = (uint8_t)rhy, e.s.p[P_DIV] = (uint8_t)div;
+        e.s.p[P_CLOCKS] = (uint8_t)own, e.s.p[P_STEPS] = 13, e.s.p[P_HITS] = 13, e.s.p[P_RATE] = 60, e.s.p[P_VOICING] = VO_BLOCK;
+        pl_begin(&e), pl_note_on(&e, 48), pl_end(&e);
+        OK(e.n[0].note == 48 && e.n[1].note == 52 && pl_gated(&e) == 4, "one key is no chord: %d %d", e.n[0].note, e.n[1].note);
+        was = 0;
+        for (i = 0; i < 3446 * 3; i++) {                                           /* 30 s: 37 chords of 0.8 s */
+            static const uint8_t ROOT[4] = {48, 55, 57, 53};
+            pl_block(&e);
+            if (e.pg_i != was) {
+                const double now = i * (128 / 44117.647);
+                was = e.pg_i, chords++;
+                if (fabs(now - at - .8) > .012) late++;
+                at = now;
+            }
+            if (e.n[0].note != ROOT[e.pg_i]) wrong++;
+            for (t = 0; t < PL_GRAINV; t++)                                        /* a grain begun in this block is the chord's now */
+                if (e.v[t].on && e.v[t].n > 0 && e.v[t].n <= 4 && e.v[t].fade_d == 0.0f && rhy) {
+                    const float hz = note_hz(&e, (uint32_t)e.n[t / 2].note);
+                    if (fabsf(e.v[t].hz / hz - 1) > .001f) wrong++;
+                }
+        }
+        OK(chords == 37 && !wrong && !late, "rhythm %u step %u own %u: %u chords, %u wrong, %u at the wrong time", rhy, div, own, chords, wrong, late);
+    }
+    /* its keys: the lowest is home, another moves it, all up ends it; the latch keeps it; off, the keys' own notes are back */
+    plain();
+    e.s.p[P_PROG] = 3, e.s.p[P_VOICING] = VO_BLOCK;
+    pl_begin(&e);
+    pl_note_on(&e, 63); pl_note_on(&e, 60); pl_note_on(&e, 67);
+    OK(e.home == 60 && e.minor && e.n[1].note == 63, "a minor chord is not a minor home");
+    pl_note_off(&e, 60); OK(e.home == 63 && pl_gated(&e) == 4, "home does not move to the lowest key left");
+    pl_note_off(&e, 63); pl_note_off(&e, 67); OK(!pl_gated(&e), "the chord hangs");
+    e.latch = 1; pl_block(&e);
+    pl_note_on(&e, 50); pl_note_on(&e, 53); pl_note_on(&e, 57); pl_note_off(&e, 50); pl_note_off(&e, 53); pl_note_off(&e, 57);
+    for (i = 0; i < 900; i++) pl_block(&e);
+    OK(pl_gated(&e) == 4 && e.home == 50, "the latch lets a progression go");
+    pl_note_on(&e, 52); pl_note_off(&e, 52); OK(e.home == 52 && !e.minor && e.pg_i == 0 && pl_gated(&e) == 4, "a new latched key is not home");
+    pl_note_on(&e, 50); pl_note_on(&e, 57); pl_note_off(&e, 50); pl_note_off(&e, 57);
+    e.s.p[P_PROG] = 0; pl_block(&e); OK(pl_gated(&e) == 2 && e.n[0].note == 50 && e.n[1].note == 57, "off: %u notes, %d", pl_gated(&e), e.n[0].note);
+    e.s.p[P_PROG] = PROG_DRIFT; e.s.p[P_EACH] = 0; pl_block(&e); OK(pl_gated(&e) == 4 && e.home == 50, "on again");
+    for (t = i = 0; i < 344 * 60; i++) { pl_block(&e); t |= 1u << e.pg_deg; }
+    OK(t == 63, "DRIFT plays %x: all but the seventh", t);
+    e.shed = 1; pl_block(&e); pl_block(&e); OK(pl_gated(&e) == 3, "shedding a chord: %u", pl_gated(&e));
+    e.latch = 0; for (i = 0; i < 700; i++) pl_block(&e);
+    OK(!pl_gated(&e) && pl_quiet(&e), "a chord is left after the latch");
+    /* any order of keys, latch, progressions, scenes: when every key is up and the latch off, nothing sounds */
+    srand(5);
+    plain();
+    for (k = 0; k < 4000; k++) {
+        const uint32_t w = (uint32_t)rand() % 12, q = 48 + (uint32_t)rand() % 8;
+        if (w < 5) pl_note_on(&e, q);
+        else if (w < 9) pl_note_off(&e, q);
+        else if (w == 9) e.latch = !e.latch, pl_block(&e);                       /* (a hand is slower than a block) */
+        else e.s.p[P_PROG] = (uint8_t)(rand() % 2 * (rand() % PROGS)), e.s.p[P_CHORD] = (uint8_t)(rand() % CHORDS);
+        for (i = 0; i < (uint32_t)rand() % 4; i++) pl_block(&e);
+        if (k % 20 == 19) {
+            for (t = 48; t < 56; t++) pl_note_off(&e, t);
+            e.latch = 0; pl_block(&e); pl_block(&e);
+            OK(!pl_gated(&e) && !e.nsrc, "%u notes hang after %u turns", pl_gated(&e), k);
+        }
+    }
+    /* the limiter: never over its ceiling, whatever comes, and no change to what is under it. The compressor evens out */
+    for (k = 0; k < 2; k++) {
+        double quiet = 0, loud = 0, out = 0, in = 0;
+        plain();
+        for (i = 0; i < 2000; i++) {
+            const float g = i < 1000 ? .06f : .6f;
+            for (t = 0; t < PL_BLOCK; t++) x[t] = e.l[t] = e.r[t] = g * sinf((float)(i * PL_BLOCK + t) * .05f), in += i < 1000 && i > 500 ? x[t] * x[t] : 0;
+            dynamics(&e, k ? .45f : 0);
+            for (t = 0; t < PL_BLOCK; t++) *(i < 1000 ? &quiet : &loud) += i % 1000 > 500 ? e.l[t] * e.l[t] : 0;
+        }
+        out = 10 * log10(loud / quiet);
+        OK(k ? out > 9 && out < 13 : fabs(out - 20) < .1 && fabs(quiet / in - 1) < .001, "20 dB come out as %.1f", out);
+    }
+    srand(9);
+    plain();
+    for (k = 0; k < 20000; k++) {                         /* noise, clicks and steps up to 40 dB over */
+        const float g = rand() % 5 ? .3f : powf(10, (float)(rand() % 200) * .01f);
+        float pk = 0;
+        for (t = 0; t < PL_BLOCK; t++) e.l[t] = rand() % 40 ? 0 : g * ((float)(rand() % 2001) * .001f - 1), e.r[t] = g * sinf((float)t * .3f);
+        dynamics(&e, (float)(k / 2000 % 11) * .09f);
+        for (t = 0; t < PL_BLOCK; t++) pk = fmaxf(pk, fmaxf(fabsf(e.l[t]), fabsf(e.r[t])));
+        OK(pk < CEIL + .0005f, "the limiter lets %.4f through", pk);
+    }
+    /* a scene as 0.2.1 stored it comes over whole, and a damaged one does not */
+    {
+        /* (F07 of 0.2.1, byte for byte) */
+        static const uint8_t V1[SCENE_V1_SIZE] = {105, 95, 30, 50, 0, 0, 30, 45, 60, 4, 0, 60, 2, 104, 4, 0, 13, 5, 0, 50, 2, 4, 12, 24, 0, 0, 60, 50, 31, 127, 0, 0, 0, 0, 0, 0, 0, 0, 255, 255, 255, 0, 0, 0, 0, 0, 49, 51, 32, 77, 79, 79, 78, 83, 0, 0, 0, 0, 0, 0, 1, 0, 253, 169};
+        uint8_t b[SCENE_V1_SIZE];
+        scene_t now, f;
+        pl_scene_factory(6, &f);
+        OK(pl_scene_from_v1(V1, &now) && !memcmp(now.p, f.p, SCENE_V1_P) && !memcmp(now.waves, f.waves, 16) && !memcmp(now.name, f.name, PL_NAME), "an old scene is not what it was");
+        OK(now.p[P_COMPRESS] == 0 && now.p[P_PROG] == 0 && now.version == 2, "an old scene has a new sound");
+        for (i = 0; i < SCENE_V1_SIZE; i++) { memcpy(b, V1, sizeof b); b[i] ^= 4; OK(!pl_scene_from_v1(b, &now), "byte %u damaged, and taken", i); }
+    }
     /* anything at all: 3,000 random settings, with notes and scenes coming and going */
     pl_init(&e, &m);
     srand(3);

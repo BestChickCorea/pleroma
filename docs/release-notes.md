@@ -1,52 +1,57 @@
 <!-- What was tried on a real FM-1 and with which build, and what was not. Update it before each release. -->
-# Pleroma 0.2.1-beta
+# Pleroma 0.3.0-beta
 
-**It has not yet run on a real FM-1.** [Play it in your browser](https://bestchickcorea.github.io/pleroma/emu/): that is the firmware itself, with sound.
+**This is a beta. One real FM-1 has run 0.2.1-beta; 0.3.0 has been tested on a computer only.** [Play it in your browser](https://bestchickcorea.github.io/pleroma/emu/): that is the firmware itself, with sound.
 To try it on an FM-1 is at your own risk. Make a full copy with [M-Flasher](https://github.com/jvitkauskas/m-flasher) first.
-
-### Fixed
-
-Three timers could now and then misread an event from the same moment as an old one:
-
-* A quick tap of GLO could open the large print instead of the settings.
-* The lights could go out for an instant when a knob was turned while a save waited. Nothing was saved early.
-* The screen reader could say a knob's value while it was still turning.
-
-They were found by reading the code and shown in the simulator, not on an FM-1. More in the
-[changelog](https://github.com/BestChickCorea/pleroma/blob/main/CHANGELOG.md).
 
 ### New
 
-* A helper for Claude, Pleroma.mcpb: play and shape the FM-1 by asking. It works with 0.2.0-beta too.
-  [How to set it up](https://bestchickcorea.github.io/pleroma/manual/#claude)
+* **Chord progressions from one key.** Press ARP three times, choose a progression, and hold a key: it is home, and the chords
+  follow. 13 to choose from, or DRIFT, which makes them up as it goes. [How it works](https://bestchickcorea.github.io/pleroma/manual/#chords)
+* **A compressor**, so a single note and a full chord are closer in loudness. Press FX twice for its knob and the meters.
+* **A limiter**, always on: nothing clips.
+* The helper for Claude, Pleroma.mcpb, knows about chords. If you have it already, install the new one over it.
+
+### Fixed
+
+* HITS no longer goes past STEPS.
+* SEL + SAVE's plain scene is called INIT, not by the last scene's name.
+* The first note after switching on is on time.
+* The helper says when a chord won't end by itself, and knows what reverb is.
 
 ### If you have an earlier beta
 
-Scenes and settings are kept: they are stored as before.
+Your scenes and settings are kept, and your scenes sound as they did: the compressor starts off in them. **There is no way back for
+new scenes:** an earlier Pleroma shows U01 to U16 as EMPTY. Make a backup on the installer page before you update.
 
-### Tested on a computer
+More in the [changelog](https://github.com/BestChickCorea/pleroma/blob/main/CHANGELOG.md).
 
-* The engine: pitch, every patch over the keyboard, grain rates, Euclidean patterns, scales, picking, notes and latch, shedding,
-  MIDI clock, one core against two bit for bit, and 3,000 random settings.
-* The panel, saving only in silence, a failed write, and power-off, in the simulator. The emulator, in Chrome.
-* Every simulator test twice, the second time with a clock that turns in the middle of a frame.
-* The helper for Claude, against the firmware in the emulator.
-* The controls over USB, against the firmware in the emulator, and their page in Chrome.
+### Tested on a real FM-1, with 0.2.1-beta
+
+* It starts, and both cores run.
+* The load, four notes held: 9 to 13 % in all 16 scenes, 14 % with everything turned up. Nothing was dropped.
+* The controls over USB, by way of the helper for Claude: scenes, compare, wavetables, chords, glides over the map, extreme settings, undo.
+* A save waits for the sound to stop, and is written within 20 seconds of silence.
+
+### Tested on a computer, with this version
+
+* The engine: pitch, every patch over the keyboard, rhythms, scales, chords, progressions, the compressor and limiter, notes and latch,
+  shedding, MIDI clock, one core against two bit for bit, and 3,000 random settings.
+* The panel, saving only in silence, a failed write, and power-off, in the simulator, twice: once with a clock that turns in the middle of a frame.
+* The update from 0.2.1: its stored scenes and settings, and a backup it made.
+* The controls over USB and the helper for Claude, against the firmware in the emulator. Their page, and the emulator, in Chrome.
 * The device build's own checks: size, RAM code, no software doubles, no 64-bit multiplies beside loads.
 
-### Not yet tested on an FM-1: all of it
+### Not yet tested on an FM-1
 
-- [ ] Starts, and both cores run (GLO shows the load and the cores)
-- [ ] The load with F06 and F16, four notes held, SPACE and ECHO up, GRAIN RATE full. Under 60 % is comfortable
-- [ ] Every key, knob and button; pressure on the lowest 20 keys
-- [ ] Saving: no click, no flash, and still there after a power-off
+- [ ] 0.3.0 itself: the update from 0.2.1, the load with a chord progression, the loudness
+- [ ] Every key, knob and button by hand; pressure on the lowest 20 keys
+- [ ] A saved scene still there after a power-off, with no click or flash while it is written
 - [ ] The screen's colors: an older panel, and a newer one (GLO, SCREEN SPEED if it shows noise)
-- [ ] The Controls tab over USB: connect, drag the cursor, turn a knob on the FM-1, save
-- [ ] The helper for Claude over USB
+- [ ] The Controls tab over USB in Chrome
 - [ ] GLO: a tap is the settings every time, a hold is the large print
 - [ ] MIDI notes and clock over USB and TRS
 - [ ] The way out: REC held at power-on, then another firmware installed
-- [ ] The scenes' loudness beside each other, on headphones and on the speaker
 
 ### Your saved scenes
 

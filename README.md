@@ -20,7 +20,7 @@ The real firmware, with sound. No FM-1 needed. Click the screen, then press <b>P
 <td width="50%" valign="top">
 <a href="https://bestchickcorea.github.io/pleroma/install/"><img src="docs/readme/installer.jpg" alt="The installer page, with its warning to back up first"></a>
 <h3><a href="https://bestchickcorea.github.io/pleroma/install/">Install it on your FM-1</a></h3>
-Over USB, from Chrome or Edge on a computer. <b>A beta that no real FM-1 has run yet:</b> make a full copy with <a href="https://github.com/jvitkauskas/m-flasher">M-Flasher</a> first.
+Over USB, from Chrome or Edge on a computer. <b>A beta:</b> make a full copy with <a href="https://github.com/jvitkauskas/m-flasher">M-Flasher</a> first.
 </td>
 </tr>
 <tr>
@@ -65,7 +65,8 @@ Left is dark and right is bright. Low is calm and high is noisy. A clock keeps p
 </table>
 
 - **Four ways to choose the next grain:** a loop that slowly changes, a chain of like sounds, a scatter, or one smooth gliding voice.
-- **Effects with character:** drive, an old sampler's crunch, an echo that wobbles, and space.
+- **Chord progressions from one key:** 13 to choose from, or DRIFT, which makes them up as it goes. Plain to jazzy, in major or minor.
+- **Effects with character:** drive, an old sampler's crunch, an echo that wobbles, and space. A compressor keeps it even, and a limiter keeps it clean.
 - **16 scenes to start from**, and 16 places for your own. Saving waits for silence, so it never clicks.
 - **Easy on the eyes:** phthalo green, and seven more color themes on [Base16](https://github.com/tinted-theming/home) lines. Large print, low motion, and text for a screen reader.
 
@@ -79,7 +80,7 @@ Left is dark and right is bright. Low is calm and high is noisy. A clock keeps p
 
 ## Before you install
 
-> **This is a beta, tested on a computer only.** [What was tested, and what was not](docs/release-notes.md). Installing it is at your own risk.
+> **This is a beta. One real FM-1 has run it so far.** [What was tested, and what was not](docs/release-notes.md). Installing it is at your own risk.
 
 - Make a full copy of your FM-1 with [M-Flasher](https://github.com/jvitkauskas/m-flasher) first, so you can always go back.
 - The FM-1's firmwares share one place for what they save. Changing firmware can lose what another one kept.
@@ -103,7 +104,7 @@ needs Emscripten, or clang with a WASI C library.
 | `tools/generate_corpus.py` | Renders thousands of patches through the engine, measures them, keeps 256 that fill the map |
 | `tools/generate_waves.py` | The wavetables, from formulas |
 | `app/app.c`, `themes.inc`, `screen.inc`, `panel.inc` | The app on fm1-base: storage and the saver, colors, pages, controls |
-| `app/tests/`, `tests/` | Simulator scripts; the engine's tests; the emulator's |
+| `app/tests/`, `tests/` | Simulator scripts; the engine's tests; the emulator's; what 0.2.1 stored, to upgrade from |
 | `app/remote.inc`, `web/control/` | The controls over USB, and the page that shows them |
 | `tools/pleroma-mcp/` | The helper for Claude, a Model Context Protocol server, and its tests |
 | `web/`, `docs/guide.html`, `tools/make_*` | The pages and what fills them in |
