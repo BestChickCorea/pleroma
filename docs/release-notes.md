@@ -1,7 +1,7 @@
 <!-- What was tried on a real FM-1 and with which build, and what was not. Update it before each release. -->
 # Pleroma 0.5.0-beta
 
-**This is a beta. One real FM-1 has run 0.2.1-beta; 0.5.0 has been tested on a computer only.** [Play it in your browser](https://bestchickcorea.github.io/pleroma/emu/): that is the firmware itself, with sound.
+**This is a beta. One real FM-1 has run it so far.** [Play it in your browser](https://bestchickcorea.github.io/pleroma/emu/): that is the firmware itself, with sound.
 To try it on an FM-1 is at your own risk. Make a full copy with [M-Flasher](https://github.com/jvitkauskas/m-flasher) first.
 
 ### New
@@ -30,12 +30,14 @@ new scenes:** an earlier Pleroma shows U01 to U16 as EMPTY. Make a backup on the
 
 More in the [changelog](https://github.com/BestChickCorea/pleroma/blob/main/CHANGELOG.md).
 
-### Tested on a real FM-1, with 0.2.1-beta
+### Tested on a real FM-1, with this version
 
-* It starts, and both cores run.
-* The load, four notes held: 9 to 13 % in all 16 scenes, 14 % with everything turned up. Nothing was dropped.
-* The controls over USB, by way of the helper for Claude: scenes, compare, wavetables, chords, glides over the map, extreme settings, undo.
-* A save waits for the sound to stop, and is written within 20 seconds of silence.
+* It starts, and both cores run. It was updated from an earlier beta.
+* The load with four notes held: 10 to 13 % in all 16 scenes. With a progression of ninths changing every beat, a 10 s release and
+  everything turned up: 14 to 16 %. Nothing was dropped.
+* A long release goes on after the notes are let go, and silence ends it at once.
+* The controls over USB, by way of the helper for Claude: your own progression, fades, the echo's time, scenes changed while they
+  play, undo. What waits to be written is written in silence.
 
 ### Tested on a computer, with this version
 
@@ -48,7 +50,8 @@ More in the [changelog](https://github.com/BestChickCorea/pleroma/blob/main/CHAN
 
 ### Not yet tested on an FM-1
 
-- [ ] 0.5.0 itself: the update, the load with a chord progression and long releases, the loudness
+- [ ] By ear: the loudness, and no click when new keys take the place of fading ones
+- [ ] Saved scenes carried over from an earlier version (on a computer only)
 - [ ] Every key, knob and button by hand; pressure on the lowest 20 keys
 - [ ] A saved scene still there after a power-off, with no click or flash while it is written
 - [ ] The screen's colors: an older panel, and a newer one (GLO, SCREEN SPEED if it shows noise)
