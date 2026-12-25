@@ -44,6 +44,10 @@ const param_t PARAM[P_N] = {
     [P_ATTACK] = {"ATTACK", "How long a note takes to swell to its full loudness.", 0, 127, 0},
     [P_RELEASE] = {"RELEASE", "How long it goes on after you let go, its grains and all.", 0, 127, PL_REL_OLD},
     [P_ECHOTIME] = {"ECHO TIME", "TAPE is free. The others keep to TEMPO; when it is slow, the long ones halve.", 0, TIMES - 1, 0},
+    [P_VELOCITY] = {"VELOCITY", "How much a MIDI key struck harder is louder. The FM-1's own keys are all alike.", 0, 100, 50},
+    [P_MINE] = {"LENGTH", "How many chords your own progression has.", 1, 8, 4},
+#define MINE(n, d) {"CHORD " #n, "A chord of your own progression, by its step of the scale: 1 is home.", 1, 7, d}
+    [P_MINE1] = MINE(1, 1), MINE(2, 5), MINE(3, 6), MINE(4, 4), MINE(5, 1), MINE(6, 1), MINE(7, 1), MINE(8, 1),
 };
 
 const struct pl_scale SCALES[PL_SCALES] = {
@@ -55,12 +59,16 @@ const struct pl_scale SCALES[PL_SCALES] = {
 static const struct { const char *name; uint8_t n, d[12]; } PROG[PROGS] = {
     {"OFF", 0, {0}}, {"1-4", 2, {1, 4}}, {"1-7", 2, {1, 7}}, {"1-5-6-4", 4, {1, 5, 6, 4}}, {"6-4-1-5", 4, {6, 4, 1, 5}}, {"1-6-4-5", 4, {1, 6, 4, 5}},
     {"1-3-6-4", 4, {1, 3, 6, 4}}, {"2-5-1", 4, {2, 5, 1, 1}}, {"1-6-3-7", 4, {1, 6, 3, 7}}, {"1-7-6-5", 4, {1, 7, 6, 5}}, {"1-7-6-7", 4, {1, 7, 6, 7}},
-    {"CIRCLE", 8, {1, 4, 7, 3, 6, 2, 5, 1}}, {"CANON", 8, {1, 5, 6, 3, 4, 1, 4, 5}}, {"12 BARS", 12, {1, 1, 1, 1, 4, 4, 1, 1, 5, 4, 1, 5}}, {"DRIFT", 0, {0}}};
-uint32_t pl_prog_len(uint32_t prog) { return PROG[prog % PROGS].n; }
-uint32_t pl_prog_degree(uint32_t prog, uint32_t i)
+    {"CIRCLE", 8, {1, 4, 7, 3, 6, 2, 5, 1}}, {"CANON", 8, {1, 5, 6, 3, 4, 1, 4, 5}}, {"12 BARS", 12, {1, 1, 1, 1, 4, 4, 1, 1, 5, 4, 1, 5}}, {"DRIFT", 0, {0}}, {"MINE", 0, {0}}};
+uint32_t pl_prog_len(const scene_t *s)
 {
-    const uint32_t n = pl_prog_len(prog);
-    return n ? PROG[prog % PROGS].d[i % n] - 1u : 0u;
+    const uint32_t prog = s->p[P_PROG] % PROGS;
+    return prog == PROG_MINE ? s->p[P_MINE] : PROG[prog].n;
+}
+uint32_t pl_prog_degree(const scene_t *s, uint32_t i)
+{
+    const uint32_t n = pl_prog_len(s), prog = s->p[P_PROG] % PROGS;
+    return !n ? 0u : prog == PROG_MINE ? s->p[P_MINE1 + i % n] - 1u : PROG[prog].d[i % n] - 1u;
 }
 uint32_t pl_prog_scale(const scene_t *s, int minor)      /* a scale without seven notes borrows the one it is cut from */
 {
@@ -76,6 +84,19 @@ uint32_t pl_degree(uint32_t scale, uint32_t deg)
         if (scale >> at & 1u && !deg--)
             break;
     return up + at;
+}
+uint32_t pl_degree_near(uint32_t scale, int32_t over)
+{
+    uint32_t deg, best = 0, least = 99;
+    while (over < 0) over += 12;
+    while (over >= 12) over -= 12;
+    for (deg = 0; deg < 7u; deg++) {
+        uint32_t d = (uint32_t)(over > (int32_t)pl_degree(scale, deg) ? over - (int32_t)pl_degree(scale, deg) : (int32_t)pl_degree(scale, deg) - over);
+        d = d > 6u ? 12u - d : d;
+        if (d < least)
+            least = d, best = deg;
+    }
+    return best;
 }
 uint32_t pl_chord(const scene_t *s, int minor, uint32_t home, uint32_t deg, uint8_t *out)
 {
@@ -157,6 +178,7 @@ void pl_param_text(const scene_t *s, uint32_t id, char *t)
     case P_ECHOTIME: put(t, TIME[v % TIMES]); break;
     case P_COMPRESS: if (v) put(num(t, v), "%"); else put(t, "OFF"); break;
     case P_CHANGE: case P_SWING: case P_ACCENT: put(num(t, v), "%"); break;
+    case P_VELOCITY: if (v) put(num(t, v), "%"); else put(t, "OFF"); break;
     case P_SPREAD: if (v) put(num(put(t, "+"), v), " ST"); else put(t, "NONE"); break;
     case P_SHIFT: num(v > 24 ? put(t, "+") : t, v - 24); break;
     case P_DRIVE: case P_CRUSH: case P_ECHO: case P_SPACE: if (!v) { put(t, "OFF"); break; }
@@ -235,12 +257,12 @@ int pl_scene_valid(const scene_t *s)
     return any != 0;
 }
 /* From an earlier firmware. What it had no word for keeps out of its sound: no progression, no compressor, the 80 ms release
- * and the tape echo there were. (PARAM's defaults are those, but for the compressor) */
+ * and the tape echo there were. (PARAM's defaults are those, but for the compressor and VELOCITY) */
 void pl_scene_fill(scene_t *s)
 {
     uint32_t i;
     for (i = s->np; i < P_N; i++)
-        s->p[i] = i == P_COMPRESS ? 0u : PARAM[i].def;
+        s->p[i] = i == P_COMPRESS || i == P_VELOCITY ? 0u : PARAM[i].def;
     pl_scene_seal(s);
 }
 /* versions 1 and 2: 30 or 35 parameters, 16 bytes of waves, a name of 14, the version, 0 to the end, the crc */

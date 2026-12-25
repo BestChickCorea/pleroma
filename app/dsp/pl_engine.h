@@ -47,11 +47,11 @@ enum { P_X, P_Y, P_RATE, P_SCATTER, P_PICK, P_MOVE, P_SPEED, P_SIZE, P_STRETCH, 
        P_RHYTHM, P_TEMPO, P_DIV, P_SWING, P_STEPS, P_HITS, P_ROTATE, P_ACCENT, P_KEY, P_SCALE, P_SPREAD, P_SHIFT,
        P_DRIVE, P_CRUSH, P_ECHO, P_SPACE, P_ENGINES, P_LEVEL,
        P_PROG, P_EACH, P_CHORD, P_VOICING, P_COMPRESS,
-       P_ATTACK, P_RELEASE, P_ECHOTIME, P_N };           /* new ones at the end: a stored scene keeps its order */
+       P_ATTACK, P_RELEASE, P_ECHOTIME, P_VELOCITY, P_MINE, P_MINE1, P_N = P_MINE1 + 8 };           /* new ones at the end: a stored scene keeps its order */
 enum { PICK_LOOP, PICK_CHAIN, PICK_SCATTER, PICK_SMOOTH, PICKS };
 enum { MOVE_OFF, MOVE_ORBIT, MOVE_WANDER, MOVES };
 enum { RHY_FREE, RHY_GRID, RHY_EUCLID, RHYTHMS };
-enum { PROG_OFF, PROG_DRIFT = 14, PROGS };               /* between them: pl_prog_degree's table */
+enum { PROG_OFF, PROG_DRIFT = 14, PROG_MINE, PROGS };               /* between them: pl_prog_degree's table */
 enum { CH_TRIAD, CH_SEVENTH, CH_NINTH, CH_SUS, CH_FIFTH, CHORDS };
 enum { TIME_TAPE, TIME_16, TIME_8T, TIME_8, TIME_8D, TIME_4, TIME_PAIR, TIMES };        /* PAIR: an eighth left, a dotted one right */
 enum { VO_SMOOTH, VO_WIDE, VO_BLOCK, VOICINGS };
@@ -81,8 +81,9 @@ void pl_scene_fill(scene_t *s);                          /* a valid one of an ea
 #define SCENE_V2_SIZE 80u                                 /* 0.3.0: 35 */
 int pl_scene_from_old(const uint8_t *b, uint32_t size, scene_t *s);      /* 1: it was a sound one, and plays as it did */
 /* chords: a progression's steps are degrees of a scale of seven, built on the home note */
-uint32_t pl_prog_len(uint32_t prog);                      /* how many chords; 0: OFF and DRIFT */
-uint32_t pl_prog_degree(uint32_t prog, uint32_t i);       /* 0 .. 6 */
+uint32_t pl_prog_len(const scene_t *s);                   /* how many chords; 0: OFF and DRIFT */
+uint32_t pl_prog_degree(const scene_t *s, uint32_t i);    /* 0 .. 6 */
+uint32_t pl_degree_near(uint32_t scale, int32_t over);    /* the scale's step nearest to so many semitones over home */
 uint32_t pl_prog_scale(const scene_t *s, int minor);      /* the seven notes over home, a bit each */
 uint32_t pl_degree(uint32_t scale, uint32_t deg);         /* semitones over home */
 uint32_t pl_chord(const scene_t *s, int minor, uint32_t home, uint32_t deg, uint8_t *out);      /* 3 or 4 notes, low to high */
@@ -122,6 +123,8 @@ typedef struct {
     uint32_t age, step;
     float clk;
     uint8_t tail;                        /* let go, and still dying away: its grains go on */
+    uint8_t vel;                         /* how hard its key was struck; vg: what VELOCITY makes of it */
+    float vg;
     float x, amp, ev[PL_STEPS];          /* ATTACK's way up, 0 .. 1; how loud it is; the same at each step of this block */
 } note_t;
 
@@ -153,6 +156,10 @@ typedef struct {
     uint32_t rng, clock, latched;
     uint32_t keys[4];                    /* the keys down, a bit each */
     uint8_t src[PL_NOTES], nsrc;         /* the chord as it was pressed (latched keys too) */
+    uint32_t kept[4], lift_at;           /* keys let go while the pedal is down; when a key came up */
+    uint8_t pedal, lifted, vel;          /* lifted: home may move, once it is clear the others stay down */
+    volatile uint8_t prog_mute;          /* the panel writes a progression: the keys are their own notes */
+    float bend, bend_to, wheel;          /* semitones; 0 .. 1 */
     uint8_t prog, home, minor;           /* a progression runs; the note its chords stand on */
     volatile uint8_t pg_i, pg_deg;       /* the chord now: its place, its degree */
     volatile float pg_pos;               /* how far into it, in 48ths of a beat */
@@ -187,7 +194,11 @@ void pl_init(pl_t *e, pl_mem_t *m);
 void pl_post_scene(pl_t *e, const scene_t *s);
 void pl_post_note(pl_t *e, uint32_t note, uint32_t vel);         /* main loop; vel 0 lets go */
 void pl_waves_changed(pl_t *e);                                   /* main loop: after s.waves changes */
-void pl_note_on(pl_t *e, uint32_t note);                          /* the interrupt only, as these */
+void pl_note_on(pl_t *e, uint32_t note);                          /* the interrupt only, as these. At 100, as the FM-1's own keys */
+void pl_note_hit(pl_t *e, uint32_t note, uint32_t vel);           /* vel: 1 .. 127 */
+void pl_pedal(pl_t *e, int down);
+void pl_bend(pl_t *e, float semitones);
+void pl_wheel(pl_t *e, float to);                                 /* 0 .. 1: widens the scatter, as leaning on a key does */
 void pl_note_off(pl_t *e, uint32_t note);
 void pl_all_off(pl_t *e);                                         /* every note let go: they may take RELEASE's time */
 void pl_all_cut(pl_t *e);                                         /* and here not */

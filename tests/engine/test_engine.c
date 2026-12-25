@@ -277,7 +277,9 @@ int main(int argc, char **argv)
     pl_begin(&e);
     pl_note_on(&e, 63); pl_note_on(&e, 60); pl_note_on(&e, 67);
     OK(e.home == 60 && e.minor && e.n[1].note == 63, "a minor chord is not a minor home");
-    pl_note_off(&e, 60); OK(e.home == 63 && pl_gated(&e) == 4, "home does not move to the lowest key left");
+    pl_note_off(&e, 60); pl_block(&e); OK(e.home == 60, "home moves while the fingers lift");
+    for (i = 0; i < 60; i++) pl_block(&e);
+    OK(e.home == 63 && pl_gated(&e) == 4, "home does not move to the lowest key left");
     pl_note_off(&e, 63); pl_note_off(&e, 67); OK(!pl_gated(&e), "the chord hangs");
     e.latch = 1; pl_block(&e);
     pl_note_on(&e, 50); pl_note_on(&e, 53); pl_note_on(&e, 57); pl_note_off(&e, 50); pl_note_off(&e, 53); pl_note_off(&e, 57);
@@ -299,12 +301,13 @@ int main(int argc, char **argv)
         const uint32_t w = (uint32_t)rand() % 12, q = 48 + (uint32_t)rand() % 8;
         if (w < 5) pl_note_on(&e, q);
         else if (w < 9) pl_note_off(&e, q);
+        else if (w == 10) pl_pedal(&e, rand() % 2);
         else if (w == 9) e.latch = !e.latch, pl_block(&e);                       /* (a hand is slower than a block) */
         else e.s.p[P_PROG] = (uint8_t)(rand() % 2 * (rand() % PROGS)), e.s.p[P_CHORD] = (uint8_t)(rand() % CHORDS);
         for (i = 0; i < (uint32_t)rand() % 4; i++) pl_block(&e);
         if (k % 20 == 19) {
             for (t = 48; t < 56; t++) pl_note_off(&e, t);
-            e.latch = 0; pl_block(&e); pl_block(&e);
+            e.latch = 0; pl_pedal(&e, 0); pl_block(&e); pl_block(&e);
             OK(!pl_gated(&e) && !e.nsrc, "%u notes hang after %u turns", pl_gated(&e), k);
             if (k % 200 == 199) { for (i = 0; i < pl_release_s(e.s.p[P_RELEASE]) * 345 + 5; i++) pl_block(&e); OK(!pl_alive(&e), "a tail hangs"); e.s.p[P_RELEASE] = (uint8_t)(rand() % 90), e.s.p[P_ATTACK] = (uint8_t)(rand() % 90); }
         }
@@ -363,6 +366,53 @@ int main(int argc, char **argv)
         OK(k % 4 == PICK_SMOOTH || down < .3f || (e.hits - hits) + 1 > down * (k / 8 == RHY_EUCLID ? 3 : 6), "its grains stop: %u in %.1f s", e.hits - hits, down);
         for (i = 0; i < 900; i++) pl_block(&e);
         OK(pl_quiet(&e), "not quiet after a release");
+    }
+    /* a chord lifted finger by finger dies away as it was; velocity, the pedal, the wheel and bend */
+    plain();
+    e.s.p[P_PROG] = 3, e.s.p[P_RELEASE] = 90, e.s.p[P_VOICING] = VO_BLOCK; pl_begin(&e);
+    for (t = 48; t < 60; t += 4) pl_note_on(&e, t);
+    for (i = 0; i < 50; i++) pl_block(&e);
+    for (t = 48; t < 60; t += 4) { pl_note_off(&e, t); for (i = 0; i < 9; i++) pl_block(&e); }
+    OK(!pl_gated(&e) && pl_alive(&e) == 4 && e.n[0].note == 48, "lifted, the chord moved to %d", e.n[0].note);
+    for (k = 0; k < 3; k++) {
+        float hard, soft_;
+        plain();
+        e.s.p[P_VELOCITY] = (uint8_t)(k * 50);
+        pl_note_hit(&e, 60, 127), pl_note_hit(&e, 62, 20); for (i = 0; i < 50; i++) pl_block(&e);
+        hard = e.n[0].ev[3], soft_ = e.n[1].ev[3];
+        OK(fabsf(hard - (1 + k * .5f * .27f)) < .001f && fabsf(soft_ - (1 - k * .5f * .8f)) < .001f, "velocity %u %%: %.3f and %.3f", k * 50, hard, soft_);
+    }
+    for (k = 0; k < 2; k++) {                             /* the pedal, over plain notes and a progression */
+        plain();
+        e.s.p[P_PROG] = (uint8_t)(k * 3); pl_block(&e);
+        pl_note_on(&e, 48); pl_pedal(&e, 1); pl_note_off(&e, 48); pl_note_on(&e, 55); pl_note_off(&e, 55);
+        for (i = 0; i < 400; i++) pl_block(&e);
+        OK(pl_gated(&e) == (k ? 4u : 2u) && (!k || e.home == 48), "the pedal holds %u", pl_gated(&e));
+        pl_note_on(&e, 55); pl_pedal(&e, 0); pl_block(&e);
+        OK(pl_gated(&e) == (k ? 4u : 1u), "pedal up, one key down: %u", pl_gated(&e));
+        pl_note_off(&e, 55); for (i = 0; i < 400; i++) pl_block(&e);
+        OK(!pl_alive(&e) && !e.kept[0] && !e.kept[1], "the pedal leaves something");
+        pl_note_on(&e, 48); pl_pedal(&e, 1); pl_note_off(&e, 48); e.panic = 1; pl_block(&e); OK(!pl_gated(&e) && !e.pedal, "silence, and the pedal");
+    }
+    for (k = 0; k < 5; k++) {                             /* two semitones, on the notes already sounding, and back */
+        plain();
+        e.s.p[P_PICK] = k ? PICK_LOOP : PICK_SMOOTH, e.s.p[P_RATE] = 0, e.s.p[P_ENGINES] = k ? 1u << (k - 1) : 31;
+        pl_note_on(&e, 60); for (i = 0; i < 20; i++) pl_block(&e);
+        { const uint32_t v = k ? e.n[0].cur : PL_GRAINV; const float was = e.v[v].hz;
+          pl_bend(&e, 2); for (i = 0; i < 30; i++) pl_block(&e);
+          OK(fabsf(e.v[v].hz / was - 1.12246f) < .001f, "bent to %.4f", e.v[v].hz / was);
+          pl_bend(&e, 0); for (i = 0; i < 30; i++) pl_block(&e);
+          OK(e.bend == 0 && fabsf(e.v[v].hz / was - 1) < .001f, "and back to %.4f", e.v[v].hz / was); }
+    }
+    /* your own progression, and the steps of the scale played keys come to */
+    plain();
+    e.s.p[P_PROG] = PROG_MINE, e.s.p[P_EACH] = 0, e.s.p[P_MINE] = 3, e.s.p[P_MINE1] = 1, e.s.p[P_MINE1 + 1] = 7, e.s.p[P_MINE1 + 2] = 3;
+    pl_note_on(&e, 48);
+    for (s = i = t = 0; i < 344 * 3; i++) { pl_block(&e); if (!i || e.pg_i != t) s = s * 10 + e.pg_deg + 1u, t = e.pg_i; }
+    OK(s == 173173, "MINE goes %u", s);
+    for (k = 0; k < 14; k++) {
+        const uint32_t m = (e.s.p[P_SCALE] = (uint8_t)k, pl_prog_scale(&e.s, 0));
+        for (i = 0; i < 7; i++) OK(pl_degree_near(m, (int32_t)pl_degree(m, i)) == i && pl_degree_near(m, (int32_t)pl_degree(m, i) - 24) == i && pl_degree_near(m, (int32_t)pl_degree(m, i) + 12) == i, "scale %u step %u", k, i);
     }
     /* taking a dying note's place, and pressing it again, makes no click: no step larger than the steady sound's own */
     for (k = 0; k < 6; k++) {

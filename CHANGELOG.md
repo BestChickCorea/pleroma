@@ -2,7 +2,32 @@
 
 Changes to Pleroma, newest first. Each release's own notes are in [docs/release-notes.md](docs/release-notes.md).
 
-## 0.4.0-beta - 2026-12-24
+## 0.5.0-beta - 2026-12-24
+
+### Added
+
+- **Your own chord progressions**: MINE, the last on the list, up to eight chords. ARP a fourth time opens its page; REC there writes
+  it from the keys, home first. The helper for Claude takes one as "1-4-6-2".
+- **MIDI**: velocity (with VELOCITY, on ENV's second page), the sustain pedal, pitch bend (two semitones), and the mod wheel or
+  channel pressure, which widen the scatter as leaning on a key does. Reset All Controllers.
+- **A knob that does nothing just now is drawn gray**, and says what it needs when it is turned.
+- Over USB: `notes.velocity`, `chords.length`, `chords.mine_1` to `chords.mine_8`.
+
+### Fixed
+
+- Keys of a held chord come up one by one. With a progression, home moved to the next of them for that moment, and with a long
+  release the wrong chord died away. Home moves now only if a key stays down 0.15 s longer.
+
+### Changed
+
+- Scenes kept by earlier versions start with VELOCITY OFF, so they play as they did.
+
+### Tests
+
+- The pedal, bend, velocity and chords lifted finger by finger; a progression written by hand and by playing; an update from 0.4.0.
+  Without a progression the sound at velocity 100 is 0.4.0's bit for bit.
+
+## 0.4.0-beta - 2026-12-24 (not released)
 
 ### Added
 

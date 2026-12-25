@@ -1,0 +1,126 @@
+# your own progression: chosen, written by hand, written by playing, kept
+wait 700
+tap ARP
+tap ARP
+tap ARP
+turn K1 15
+turn K2 -2
+wait 1700
+expect p_30 15
+tap ARP
+expect page 13
+# by hand: the second chord from 5 to 7
+turn K1 1
+turn K2 1
+turn K2 1
+wait 1700
+expect p_41 7
+shot screen-mine.png
+# played: C, A minor's A, F, G (F01 is a pentatonic major: steps 1 6 4 5)
+tap REC
+wait 60
+expect rec 1
+key 7 down 100 0
+wait 100
+expect notes 1
+key 7 up
+wait 60
+key 16 down 100 0
+wait 60
+key 16 up
+wait 60
+key 12 down 100 0
+wait 60
+key 12 up
+wait 60
+shot mine-rec.png
+key 2 down 100 0
+wait 60
+key 2 up
+wait 60
+tap REC
+wait 60
+expect rec 0
+expect p_39 4
+expect p_40 1
+expect p_41 6
+expect p_42 4
+expect p_43 5
+# and it plays, from the last key's note
+tap PLAY
+wait 100
+expect notes 4
+wait 400
+expect chord 6
+wait 500
+expect chord 4
+tap PLAY
+wait 60
+expect notes 0
+# begun and ended with nothing played: as it was. Another page ends it too
+tap REC
+tap REC
+wait 60
+expect p_41 6
+tap REC
+wait 40
+tap HOME
+wait 40
+expect rec 0
+# nine keys: eight are taken
+tap ARP
+tap ARP
+tap ARP
+tap ARP
+expect page 13
+tap REC
+tapkey 0
+wait 60
+tapkey 1
+wait 60
+tapkey 2
+wait 60
+tapkey 3
+wait 60
+tapkey 4
+wait 60
+tapkey 5
+wait 60
+tapkey 6
+wait 60
+expect rec 1
+tapkey 7
+wait 60
+expect rec 0
+expect p_39 8
+# a knob that does nothing says so: TEMPO is heard with a progression, SWING not in FREE
+tap HOME
+tap ARP
+expect page 3
+turn K2 1
+wait 40
+expect idle 0
+turn K4 1
+wait 100
+expect idle 1
+shot idle.png
+wait 1700
+shot screen-idle.png
+turn K1 1
+turn K4 1
+wait 40
+expect idle 0
+# MIDI: the pedal holds, and lets go
+tap ARP
+tap ARP
+turn K1 -1
+wait 40
+midi B0 40 7F
+midi 90 3C 64
+wait 60
+midi 80 3C 00
+wait 200
+expect notes 4
+midi B0 40 00
+wait 60
+expect notes 0

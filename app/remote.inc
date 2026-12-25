@@ -28,7 +28,8 @@ static const char *const PLR_KEY[PLR_N] = {
     "map.x", "map.y", "grain.rate", "map.scatter", "pick", "move", "move.speed", "move.size", "grain.stretch", "loop.change",
     "grain.clocks", "map.pressure", "rhythm", "rhythm.tempo", "rhythm.step", "rhythm.swing", "euclid.steps", "euclid.hits",
     "euclid.rotate", "euclid.accent", "notes.key", "notes.scale", "notes.spread", "notes.transpose", "fx.drive", "fx.crush",
-    "fx.echo", "fx.space", "engines", "level", "chords.progression", "chords.each", "chords.type", "chords.voicing", "fx.compress", "fade.attack", "fade.release", "fx.echo_time",
+    "fx.echo", "fx.space", "engines", "level", "chords.progression", "chords.each", "chords.type", "chords.voicing", "fx.compress", "fade.attack", "fade.release", "fx.echo_time", "notes.velocity",
+    "chords.length", "chords.mine_1", "chords.mine_2", "chords.mine_3", "chords.mine_4", "chords.mine_5", "chords.mine_6", "chords.mine_7", "chords.mine_8",
     "settings.theme", "settings.large_print", "settings.low_motion",
     "settings.midi_channel", "settings.tune", "settings.screen_speed"};
 
@@ -41,7 +42,7 @@ static int plr_list(uint32_t i)          /* its values have names */
 {
     int32_t lo, hi;
     plr_range(i, &lo, &hi);
-    return i != P_ENGINES && hi - lo < 15;
+    return i != P_ENGINES && (hi - lo < 15 || i == P_PROG);
 }
 static int32_t plr_get(const scene_t *s, uint32_t i) { return i < P_N ? s->p[i] : glo_get(i - P_N); }
 static void plr_text(uint32_t i, int32_t v, char *t)
@@ -93,6 +94,7 @@ static void plr_place(uint32_t i, uint32_t *page, uint32_t *knob)
     if (i >= P_N) { *page = PG_GLO, *knob = i - P_N + 1u; return; }
     if (i == P_PICK) { *page = PG_MAP, *knob = 5; return; }
     if (i == P_ENGINES) { *page = PG_ENGINES, *knob = 2; return; }
+    if (i >= P_MINE1 && i < P_N) { *page = PG_MINE, *knob = 2; return; }
     for (pg = 0; pg < NPAGES; pg++)
         for (k = 0; k < 4u; k++)
             if (!*knob && KNOBS[pg][k] == (int8_t)i)

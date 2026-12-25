@@ -38,10 +38,12 @@ For a beat: LOOP, GRID or EUCLID, stretch low, cursor up and to the right, noise
   notes: `notes.scale keeps every note in notes.key, the person's own included. OFF leaves them alone.
 notes.spread lets grains leap up to that many semitones above the note, on the scale. With LOOP that turns one held key into a tune; +12 or +24 with a pentatonic always sounds sweet. With NONE all grains play the note itself.
 notes.transpose moves everything, before the scale.
+notes.velocity is how much a MIDI keyboard's harder strokes are louder; the FM-1's own keys are all alike. From a MIDI keyboard the sustain pedal holds notes, the wheel bends two semitones, and the mod wheel or pressure widens the scatter by map.pressure.
 Four notes at most: a fifth takes the oldest one's place.`,
   chords: `chords.progression plays a chord progression from one held note: that note is home, chord 1, and starts it over. The numbers are steps of the scale: 1-5-6-4 is C G Am F from C in MAJOR, and Cm Gm Ab Fm in MINOR. notes.scale sets the mood; notes.key does nothing while a progression runs. With the scale OFF it is major, or minor if a minor chord is held. DRIFT chooses each next chord itself and never repeats.
 chords.each is how long a chord stays, at rhythm.tempo (in FREE too). chords.type: TRIAD plain, SEVENTH and NINTH richer and jazzier, SUS open and undecided, FIFTH hard and neutral. chords.voicing: SMOOTH moves as little as it can, WIDE spreads low and high, BLOCK slides the whole shape, as in house music.
 Bright and familiar: 1-5-6-4, 1-6-4-5, 1-4. Wistful: 6-4-1-5. Epic, in MINOR: 1-6-3-7, 1-7-6-7. Flamenco, in MINOR or PHRYGIAN: 1-7-6-5. Jazz: 2-5-1 with SEVENTH or NINTH, CIRCLE. Ambient: DRIFT with NINTH, 4 BARS. Also CANON and 12 BARS.
+Any other, up to eight chords, can be given as its steps: chords.progression 1-4-6-2 writes it as MINE. On the FM-1 the person can play it in: ARP four times with MINE chosen, REC, then one key a chord, home first, and REC again.
 To play one: set it, then play_chord with one note, such as notes ["C3"], and hold.`,
   waves: `The wavetable engine takes only the lit waves, each grain the one nearest its own in brightness, so the map stays true. Families of eight: CLASSIC (sine to saw), PULSE, ORGAN, VOCAL, CHANT, GLASS, WIRE, HOLLOW, STRING, REED, SYNC, PHASE, FOLD, TORN, CHIP, BITS.
 Soft: ORGAN, HOLLOW, CLASSIC. Human: VOCAL, CHANT. Bright and thin: GLASS, WIRE, REED. Aggressive: SYNC, FOLD, TORN. 8-bit: CHIP, BITS, PULSE.

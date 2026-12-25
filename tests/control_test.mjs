@@ -7,7 +7,7 @@ import { Pleroma } from '../web/control/pl.js';
 const link = simLink(process.argv[2]), pl = await new Pleroma(link).open();
 let n = 0, fails = 0;
 const check = (ok, what) => { n++; if (!ok) { fails++; console.log(`  FAIL ${what}`); } };
-check(pl.controls.length === 44 && new Set(pl.controls.map(c => c.key)).size === 44, '44 controls, each by a name of its own');
+check(pl.controls.length === 54 && new Set(pl.controls.map(c => c.key)).size === 54, '54 controls, each by a name of its own');
 for (const c of pl.controls) {
   check(c.label && c.lo < c.hi, `${c.key}: a label and a range`);
   check(c.help || c.key === 'engines', `${c.key}: words`);

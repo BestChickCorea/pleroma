@@ -35,13 +35,23 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)      /* the audio 
         if (st < 0x80u || st >= 0xF0u || (ch && (st & 15u) != ch - 1u))
             continue;
         if ((st & 0xF0u) == 0x90u && b)
-            pl_note_on(&eng, a), midi_seen++;
+            pl_note_hit(&eng, a, b), midi_seen++;
         else if ((st & 0xF0u) == 0x80u || (st & 0xF0u) == 0x90u)
             pl_note_off(&eng, a);
         else if ((st & 0xF0u) == 0xB0u && a == 123u)
             pl_all_off(&eng);
         else if ((st & 0xF0u) == 0xB0u && a == 120u)     /* all SOUND off: no fade */
             pl_all_cut(&eng);
+        else if ((st & 0xF0u) == 0xB0u && a == 64u)
+            pl_pedal(&eng, b >= 64u);
+        else if ((st & 0xF0u) == 0xB0u && a == 1u)
+            pl_wheel(&eng, (float)b * (1.0f / 127.0f));
+        else if ((st & 0xF0u) == 0xD0u)                  /* leaning on a keyboard that sends it for all its keys */
+            pl_wheel(&eng, (float)a * (1.0f / 127.0f));
+        else if ((st & 0xF0u) == 0xE0u)                  /* two semitones each way, as most keyboards take it */
+            pl_bend(&eng, (float)((int32_t)(b << 7 | a) - 8192) * (2.0f / 8192.0f));
+        else if ((st & 0xF0u) == 0xB0u && a == 121u)
+            pl_pedal(&eng, 0), pl_wheel(&eng, 0.0f), pl_bend(&eng, 0.0f);
     }
     for (done = 0; done + PL_BLOCK <= n; done += PL_BLOCK) {
         int handed;
@@ -207,13 +217,14 @@ void app_init(void)
 }
 
 /* --------------------------------------------------------------------- UI --- */
-enum { PG_MAP, PG_GRAIN, PG_MOVE, PG_RHYTHM, PG_PATTERN, PG_PITCH, PG_FX, PG_ENGINES, PG_WAVES, PG_GLO, PG_CHORDS, PG_LEVELS, PG_FADE, NPAGES };
+enum { PG_MAP, PG_GRAIN, PG_MOVE, PG_RHYTHM, PG_PATTERN, PG_PITCH, PG_FX, PG_ENGINES, PG_WAVES, PG_GLO, PG_CHORDS, PG_LEVELS, PG_FADE, PG_MINE, NPAGES };
 #define NONE (-1)
 #define BIG_MS 1500u                     /* how long a turned knob's value stays large */
 #define HOLD_MS 350u                     /* GLO held this long: large print while it is down */
 static struct {
     uint8_t page, redraw, sel_down, saving, slot_to, name_pos, compare, glo, latch, play;
     uint8_t engine, wave;                /* the cursors of the two picture pages */
+    uint8_t mine, rec, rec_n, rec_home;  /* the chord chosen on the page of your own; REC there: keys write it */
     uint8_t glo_down, glo_used, zoom;
     int16_t touched;                     /* the parameter turned last, or NONE */
     uint32_t big_until, glo_at, keys, btn, msg_until, turned_at[NE], hits;
@@ -274,12 +285,34 @@ static const int8_t KNOBS[NPAGES][4] = {
     [PG_FX] = {P_DRIVE, P_CRUSH, P_ECHO, P_SPACE},    [PG_ENGINES] = {NONE, NONE, NONE, P_LEVEL},
     [PG_WAVES] = {NONE, NONE, NONE, NONE},            [PG_GLO] = {NONE, NONE, NONE, NONE},
     [PG_CHORDS] = {P_PROG, P_EACH, P_CHORD, P_VOICING}, [PG_LEVELS] = {P_COMPRESS, NONE, P_ECHOTIME, P_LEVEL},
-    [PG_FADE] = {P_ATTACK, P_RELEASE, NONE, NONE}};
+    [PG_FADE] = {P_ATTACK, P_RELEASE, P_VELOCITY, NONE}, [PG_MINE] = {NONE, NONE, P_MINE, NONE}};
 static int32_t knob_param(uint32_t i)
 {
     if (ui.page == PG_MAP && i == 2u && cur.p[P_RHYTHM] != RHY_FREE)
         return P_DIV;                    /* in time: the step is the rate */
+    if (ui.page == PG_MINE && i == 1u)
+        return P_MINE1 + (int32_t)(ui.mine < cur.p[P_MINE] ? ui.mine : cur.p[P_MINE] - 1u);
     return KNOBS[ui.page][i];
+}
+/* why a control does nothing just now, or 0: it is drawn faint, and turning it says so */
+static const char *idle_why(int32_t id)
+{
+    const uint8_t *p = cur.p;
+    const uint32_t r = p[P_RHYTHM], k = p[P_PICK];
+    static const char *const TIMED = "NEEDS GRID OR EUCLID", *const EUC = "NEEDS EUCLID", *const PRG = "NEEDS A PROGRESSION", *const SMO = "NOT WITH SMOOTH";
+    switch (id) {
+    case P_RATE: return r != RHY_FREE ? "NEEDS FREE" : k == PICK_SMOOTH ? SMO : 0;
+    case P_SCATTER: case P_STRETCH: return k == PICK_SMOOTH ? SMO : 0;
+    case P_CHANGE: return k != PICK_LOOP ? "NEEDS LOOP" : 0;
+    case P_SPEED: case P_SIZE: return !p[P_MOVE] ? "NEEDS MOVE" : 0;
+    case P_DIV: case P_SWING: case P_ACCENT: return r == RHY_FREE ? TIMED : 0;
+    case P_TEMPO: return r == RHY_FREE && !p[P_PROG] && !(p[P_ECHO] && p[P_ECHOTIME]) ? TIMED : 0;
+    case P_STEPS: case P_HITS: case P_ROTATE: return r != RHY_EUCLID ? EUC : 0;
+    case P_EACH: case P_CHORD: case P_VOICING: return !p[P_PROG] ? PRG : 0;
+    case P_KEY: return p[P_PROG] ? "YOUR KEY IS HOME" : !p[P_SCALE] ? "NEEDS A SCALE" : 0;
+    case P_ECHOTIME: return !p[P_ECHO] ? "NEEDS ECHO" : 0;
+    default: return id >= P_MINE && p[P_PROG] != PROG_MINE ? "NEEDS MINE" : 0;
+    }
 }
 
 enum { G_THEME, G_LARGE, G_LOWMO, G_CH, G_TUNE, G_SCREEN, G_N };
@@ -392,6 +425,8 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "saves")) *got = (int)sv.done;
     else if (!strcmp(what, "low")) for (*got = 127, i = 0; i < PL_NOTES; i++) *got = eng.n[i].gate && eng.n[i].note < *got ? eng.n[i].note : *got;
     else if (!strcmp(what, "alive")) *got = (int)pl_alive(&eng);
+    else if (!strcmp(what, "idle")) *got = ui.touched != NONE && idle_why(ui.touched) != 0;
+    else if (!strcmp(what, "rec")) *got = ui.rec;
     else if (!strcmp(what, "chord")) *got = eng.pg_deg + 1;
     else if (!strcmp(what, "init")) *got = !strcmp(cur.name, "INIT");
     else if (!strcmp(what, "quiet")) *got = pl_quiet(&eng);

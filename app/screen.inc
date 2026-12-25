@@ -241,12 +241,39 @@ static void draw_chord(int32_t x, int32_t y, int32_t w, const felucca_font_t *f,
     cv_text(x, y, f, t, col);
     cv_text(x + text_w(f, t) + (f == &FONT_B ? 0 : 2), y + low, &FONT_B, q, col);
 }
+static void chord_boxes(uint32_t n, int32_t now, int32_t sel, float at)
+{
+    const uint32_t wide = n < 4u ? n : 4u, rows = (n + 3u) / 4u;
+    uint32_t i;
+    for (i = 0; i < n; i++) {
+        const int32_t w = 224 / (int32_t)wide, h = 88 / (int32_t)rows, x = 8 + (int32_t)(i % 4u) * w, y = 16 + (int32_t)(i / 4u) * h;
+        const int lit = (int32_t)i == now;
+        cv_rect(x, y, w - 3, h - 3, lit ? C_DIM : C_LINE);
+        draw_chord(x + 4, y + (h - (rows == 1u ? 26 : 16)) / 2, w - 9, rows == 1u ? &FONT_M : &FONT_B, rows == 1u ? 6 : 0, ui.page == PG_MINE ? cur.p[P_MINE1 + i] - 1u : pl_prog_degree(&cur, i), lit ? C_WHITE : C_HI);
+        if (lit)
+            cv_rect(x, y + h - 6, (int32_t)((float)(w - 3) * at), 3, C_WHITE);
+        if (lit ? sel < 0 : (int32_t)i == sel)
+            frame(x, y, w - 3, h - 3, C_WHITE);
+        if (lit && (int32_t)i == sel)
+            frame(x, y, w - 3, h - 3, C_WHITE);
+    }
+}
+static void v_mine(void)                 /* the progression you write */
+{
+    const int playing = pl_gated(&eng) && eng.prog && cur.p[P_PROG] == PROG_MINE;
+    if (ui.rec) {
+        const char *s = ui.rec_n ? "REC: PLAY THE NEXT" : "REC: PLAY HOME";
+        cv_text(232 - text_w(&FONT_T, s), 0, &FONT_T, s, C_WHITE);
+        if (!ui.rec_n)
+            return;
+    }
+    chord_boxes(cur.p[P_MINE], playing ? eng.pg_i : -1, ui.mine < cur.p[P_MINE] ? ui.mine : cur.p[P_MINE] - 1, fm_clampf(eng.pg_pos / (float)(48u << cur.p[P_EACH]), 0.0f, 1.0f));
+}
 static void v_chords(void)               /* the progression, the chord now lit and filling as its time goes */
 {
-    const uint32_t n = pl_prog_len(cur.p[P_PROG]), wide = n < 4u ? n : 4u, rows = n ? (n + 3u) / 4u : 1u;
+    const uint32_t n = pl_prog_len(&cur);
     const int playing = pl_gated(&eng) && eng.prog;
     const float at = fm_clampf(eng.pg_pos / (float)(48u << cur.p[P_EACH]), 0.0f, 1.0f);
-    uint32_t i;
     if (cur.p[P_PROG] == PROG_OFF) {
         cv_text(8, 30, &FONT_M, "OFF", C_GRAY);
         wrap(8, 62, 224, &FONT_XS, 14, 2, "KNOB 1 chooses a progression. Then hold one key, or press PLAY.", C_GRAY);
@@ -258,16 +285,7 @@ static void v_chords(void)               /* the progression, the chord now lit a
         draw_chord(20, 40, 200, &FONT_L, 13, eng.pg_deg, playing ? C_WHITE : C_GRAY);
         return;
     }
-    for (i = 0; i < n; i++) {
-        const int32_t w = 224 / (int32_t)wide, h = 88 / (int32_t)rows, x = 8 + (int32_t)(i % 4u) * w, y = 16 + (int32_t)(i / 4u) * h;
-        const int now = playing && eng.pg_i == i;
-        cv_rect(x, y, w - 3, h - 3, now ? C_DIM : C_LINE);
-        draw_chord(x + 4, y + (h - (rows == 1u ? 26 : 16)) / 2, w - 9, rows == 1u ? &FONT_M : &FONT_B, rows == 1u ? 6 : 0, pl_prog_degree(cur.p[P_PROG], i), now ? C_WHITE : C_HI);
-        if (now) {
-            cv_rect(x, y + h - 6, (int32_t)((float)(w - 3) * at), 3, C_WHITE);
-            frame(x, y, w - 3, h - 3, C_WHITE);
-        }
-    }
+    chord_boxes(n, playing ? eng.pg_i : -1, -1, at);
 }
 static void v_levels(void)               /* how loud it is, and what the compressor and the limiter do about it */
 {
@@ -394,14 +412,15 @@ static void v_save(void)
         cv_text(x + 3, 61, &FONT_B, c, C_WHITE);
     }
 }
-static const char *const PAGE[NPAGES] = {"", "GRAIN", "MOVEMENT", "RHYTHM", "PATTERN", "NOTES", "EFFECTS", "ENGINES", "WAVETABLES", "", "CHORDS", "LEVELS + ECHO TIME", "FADES"};
+static const char *const PAGE[NPAGES] = {"", "GRAIN", "MOVEMENT", "RHYTHM", "PATTERN", "NOTES", "EFFECTS", "ENGINES", "WAVETABLES", "", "CHORDS", "LEVELS + ECHO TIME", "FADES", "YOUR CHORDS"};
 static const char *const WORDS[NPAGES] = {"", "How grains die away, and the loop changes. ENV again: a note's own fades.",
     "PRESETS chooses this from any page. The square is where you put the cursor.", "When grains come. ARP again: the pattern, then the chords.",
     "EUCLID's pattern. ARP again for the chords.", "Keeps notes in a key, and lets grains leap about in it. With LOOP that makes a tune.",
     "Each is off at 0. They come in this order. FX again: the levels.", "KNOB 1 which, KNOB 2 on or off. EDIT again: the wavetables.",
     "The WAVETABLE grains use the lit ones. All 128 are on board.", "",
     "Hold one key: it is home, and the chords follow. ARP again for the tempo.", "How loud, how even, and when the echo comes. FX again for the effects.",
-    "How a note begins, and how it ends. ENV again for the grains."};
+    "How a note begins, and how it ends. ENV again for the grains.",
+    "KNOB 1 which chord, KNOB 2 its step. Or press REC and play them, home first."};
 static const char *const PICK_SAYS[PICKS] = {"LOOP: eight grains, over and over. Now and then one changes. REC deals new ones.",
     "CHAIN: each grain is chosen to sound like the one before it.", "SCATTER: any in the circle, the middle more often.",
     "SMOOTH: no grains. One steady voice a note glides over the map."};
@@ -422,6 +441,7 @@ static void page_body(void)
     case PG_CHORDS: v_chords(); break;
     case PG_LEVELS: v_levels(); break;
     case PG_FADE: v_fade(); break;
+    case PG_MINE: v_mine(); break;
     default: v_glo(); break;
     }
 }
@@ -444,6 +464,9 @@ static void picture_cell(uint32_t i, const char **name, char *t)     /* the knob
     } else if (ui.page == PG_ENGINES && i < 2u) {
         *name = i ? "SWITCH" : "WHICH";
         put(t, !i ? ENG_NAME[ui.engine] : cur.p[P_ENGINES] >> ui.engine & 1u ? "ON" : "OFF");
+    } else if (ui.page == PG_MINE && !i) {
+        *name = "WHICH";
+        put_n(put(put_n(t, (ui.mine < cur.p[P_MINE] ? ui.mine : cur.p[P_MINE] - 1) + 1), " OF "), cur.p[P_MINE]);
     } else if (ui.page == PG_GLO && !i) {
         *name = "CHANGE";
         glo_text(ui.glo, t);
@@ -475,7 +498,9 @@ static void draw_foot(uint32_t now)
         cv_rect(0, 0, 240, 48, C_LINE);
         pl_param_text(&cur, (uint32_t)id, t);
         cv_text(8, 3, &FONT_T, PARAM[id].name, C_GRAY);
-        cv_text(8, 14, &FONT_L, t, C_WHITE);
+        cv_text(8, 14, &FONT_L, t, idle_why(id) ? C_GRAY : C_WHITE);
+        if (idle_why(id))
+            cv_text(232 - text_w(&FONT_T, idle_why(id)), 3, &FONT_T, idle_why(id), C_WHITE);
         if (plain_scale(id)) {
             const int32_t w = ((int32_t)cur.p[id] - PARAM[id].min) * 224 / (PARAM[id].max - PARAM[id].min);
             cv_rect(8, 45, 224, 2, C_DIM), cv_rect(8, 45, w, 2, C_HI);
@@ -486,10 +511,14 @@ static void draw_foot(uint32_t now)
     for (i = 0; i < 4u && !ui.saving; i++) {
         const int32_t x = 3 + (int32_t)i * 59;
         cell(i, &name, t, &id);
-        cv_rect(x, 2, 57, 44, C_LINE);
+        const int faint = id != NONE && idle_why(id) != 0;                   /* does nothing now: no box, no bar, gray */
+        if (faint)
+            frame(x, 2, 57, 44, C_LINE);
+        else
+            cv_rect(x, 2, 57, 44, C_LINE);
         cv_text(x + 2, 5, &FONT_T, name, C_GRAY);
-        cv_text(x + 2, 18, text_w(&FONT_S, t) <= 53 ? &FONT_S : &FONT_T, t, C_WHITE);
-        if (id != NONE && plain_scale(id)) {
+        cv_text(x + 2, 18, text_w(&FONT_S, t) <= 53 ? &FONT_S : &FONT_T, t, faint ? C_GRAY : C_WHITE);
+        if (id != NONE && plain_scale(id) && !faint) {
             const int32_t w = ((int32_t)cur.p[id] - PARAM[id].min) * 51 / (PARAM[id].max - PARAM[id].min);
             cv_rect(x + 3, 40, 51, 2, C_DIM), cv_rect(x + 3, 40, w, 2, C_HI);
         }

@@ -66,6 +66,8 @@ Left is dark and right is bright. Low is calm and high is noisy. A clock keeps p
 
 - **Four ways to choose the next grain:** a loop that slowly changes, a chain of like sounds, a scatter, or one smooth gliding voice.
 - **Always in key:** 13 scales. Grains leap about on them, so one held note becomes a tune.
+- **Your own progressions:** press REC and play them in, one key a chord. Up to eight.
+- **Expressive over MIDI:** velocity, sustain pedal, pitch bend and mod wheel.
 - **Slow swells and long tails:** a note can take 5 seconds to come and 10 to go, its grains and all.
 - **Effects with character:** drive, an old sampler's crunch, an echo that wobbles or keeps time, and space. A compressor keeps it even, and a limiter keeps it clean.
 - **16 scenes to start from**, and 16 places for your own. Saving waits for silence, so it never clicks.

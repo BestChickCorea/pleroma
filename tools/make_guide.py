@@ -27,7 +27,7 @@ page = page.replace('href="Pleroma Emulator.html"', f'href="{emu}"').replace("{{
 
 def controls_table():
     """every control, from web/control/controls.json, which is the firmware's own"""
-    pages = ["HOME", "ENV", "LFO", "ARP", "ARP twice", "SEQ", "FX", "EDIT", "EDIT twice", "GLO", "ARP three times", "FX twice", "ENV twice"]
+    pages = ["HOME", "ENV", "LFO", "ARP", "ARP twice", "SEQ", "FX", "EDIT", "EDIT twice", "GLO", "ARP three times", "FX twice", "ENV twice", "ARP four times"]
     knob = ["", "KNOB 1", "KNOB 2", "KNOB 3", "KNOB 4", "ALGORITHM", "PRESETS"]
     rows = []
     for c in json.loads((root / "web/control/controls.json").read_text())["controls"]:

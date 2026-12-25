@@ -124,6 +124,7 @@ void pl_init(pl_t *e, pl_mem_t *m)
     e->bpm = (float)e->s.p[P_TEMPO];
     for (i = 0; i < PL_LOOP; i++)
         e->loop[i] = deal(e);
+    e->vel = 100u;
     e->home = 48u;                                       /* (for the screen, before any key) */
     pl_waves_changed(e);
     e->silent = (uint32_t)PL_SR;
@@ -219,7 +220,7 @@ static uint32_t grain_note(const pl_t *e, uint32_t note, uint32_t up)           
     while (n < 12) n += 12;
     return s->p[P_SCALE] && !e->prog ? pl_quantize(s, (uint32_t)n) : (uint32_t)n;
 }
-static float note_hz(const pl_t *e, uint32_t n) { return 440.0f * fm_exp2f(((float)n + e->tune - 69.0f) * (1.0f / 12.0f)); }
+static float note_hz(const pl_t *e, uint32_t n) { return 440.0f * fm_exp2f(((float)n + e->tune + e->bend - 69.0f) * (1.0f / 12.0f)); }
 
 /* -------------------------------------------------------- choosing a grain --- */
 typedef struct { int16_t i; uint8_t up; } pick_t;
@@ -235,7 +236,7 @@ static int recently(const int16_t *r, uint32_t i)
 static pick_t choose(pl_t *e, int16_t *last, int16_t *recent, uint8_t *nrec, uint32_t step)
 {
     const uint32_t mode = e->s.p[P_PICK], eng = e->s.p[P_ENGINES];
-    const float wide = fm_minf(180.0f, (float)e->s.p[P_SCATTER] + e->press * (float)e->s.p[P_PRESS]), r2 = wide * wide, per = 1.0f / (r2 + 1.0f);
+    const float wide = fm_minf(180.0f, (float)e->s.p[P_SCATTER] + fm_maxf(e->press, e->wheel) * (float)e->s.p[P_PRESS]), r2 = wide * wide, per = 1.0f / (r2 + 1.0f);
     float x = e->cx, y = e->cy, nd = 1e9f, best = 1e9f, sum = 0.0f;
     const micro_patch_t *L = *last >= 0 ? &e->c[*last] : 0;
     int32_t near = NONE, got = NONE;
@@ -425,7 +426,7 @@ static void cut(pl_t *e, note_t *n, float steps)
         voice_t *v = &e->v[at[k]];
         fade_out(v, 0, steps);
         if (v->own)                                      /* its place may be another note's in a moment: it keeps the loudness it has */
-            v->own = 0, v->swell[PL_STEPS - 1u] = n->amp;
+            v->own = 0, v->swell[PL_STEPS - 1u] = n->amp * n->vg;
     }
     n->x = n->amp = 0.0f;
 }
@@ -439,9 +440,13 @@ static void release(pl_t *e, note_t *n)                  /* let go: RELEASE's ti
     n->gate = n->held = 0;
     n->tail = 1;                                         /* (its note and its clock go on) */
 }
-static void gate_on(note_t *n)                           /* from silence, or up again from where its tail is */
+static float struck(const pl_t *e, uint32_t vel) { return 1.0f + (float)e->s.p[P_VELOCITY] * 0.0001f * (float)((int32_t)vel - 100); }
+static void gate_on(pl_t *e, note_t *n)                           /* from silence, or up again from where its tail is */
 {
     n->x = n->tail ? fm_sqrtf(n->amp) : 0.0f;
+    n->vel = e->vel;
+    if (!n->tail)
+        n->vg = struck(e, n->vel);
     n->gate = n->held = 1;
     n->tail = n->pend = 0;
 }
@@ -461,7 +466,8 @@ static void swells(pl_t *e, uint32_t k)                  /* one control step of 
             if (n->amp < 0.001f)
                 cut(e, n, 10.0f);
         }
-        n->ev[k] = n->amp;
+        n->vg += 0.15f * (struck(e, n->vel) - n->vg);
+        n->ev[k] = n->amp * n->vg;
     }
 }
 /* ---- the chords: with a progression on, the notes that sound are its chord's, not the keys' ---- */
@@ -503,13 +509,13 @@ static void home_set(pl_t *e)                            /* the lowest key. A mi
 static void chord_set(pl_t *e)                           /* the notes that sound become the chord's: no gap, no new attack */
 {
     uint8_t c[PL_NOTES];
-    const uint32_t len = pl_prog_len(e->s.p[P_PROG]);
+    const uint32_t len = pl_prog_len(&e->s);
     uint32_t i, n;
     const note_t *lead = 0;
     if (len) {
         if (e->pg_i >= len)
             e->pg_i = 0;
-        e->pg_deg = (uint8_t)pl_prog_degree(e->s.p[P_PROG], e->pg_i);
+        e->pg_deg = (uint8_t)pl_prog_degree(&e->s, e->pg_i);
     }
     n = pl_chord(&e->s, e->minor, e->home, e->pg_deg, c);
     for (i = 0; i < PL_NOTES && !lead; i++)
@@ -525,7 +531,7 @@ static void chord_set(pl_t *e)                           /* the notes that sound
         q->note = (int8_t)c[i];
         if (q->gate)
             continue;
-        gate_on(q);
+        gate_on(e, q);
         q->age = ++e->clock;
         q->clk = lead ? lead->clk : 1.0f;                /* (in step with the others) */
         q->step = lead ? lead->step : 0u;
@@ -533,10 +539,11 @@ static void chord_set(pl_t *e)                           /* the notes that sound
     }
 }
 static void prog_start(pl_t *e) { e->pg_i = e->pg_deg = 0; e->pg_pos = 0.0f; }
+static int prog_wanted(const pl_t *e) { return e->s.p[P_PROG] && !e->prog_mute; }
 static void prog_on_off(pl_t *e)                         /* switched while notes sound: they become the chord, or the keys' own again */
 {
     uint32_t i;
-    e->prog = e->s.p[P_PROG] != 0u;
+    e->prog = (uint8_t)prog_wanted(e);
     if (!pl_gated(e) || !e->nsrc)
         return;
     if (e->prog) {
@@ -584,7 +591,7 @@ static void plain_on(pl_t *e, uint32_t note)
     }
     for (i = 0; i < PL_NOTES; i++)
         if (e->n[i].gate && e->n[i].note == (int8_t)note) {
-            e->n[i].held = 1;
+            e->n[i].held = 1, e->n[i].vel = e->vel;
             return;
         }
     for (i = 0; i < e->cap && !n; i++)                   /* the same key again, while it dies away: up from there */
@@ -602,7 +609,7 @@ static void plain_on(pl_t *e, uint32_t note)
     if (alive(n) && !(n->tail && n->note == (int8_t)note))
         cut(e, n, REL_SHORT);
     n->note = (int8_t)note;
-    gate_on(n);
+    gate_on(e, n);
     n->age = ++e->clock;
     n->clk = 1.0f;
     n->step = 0;
@@ -614,11 +621,15 @@ static void plain_on(pl_t *e, uint32_t note)
         fire(e, n, p, 0, 1.0f);
     }
 }
-void pl_note_on(pl_t *e, uint32_t note)
+void pl_note_on(pl_t *e, uint32_t note) { pl_note_hit(e, note, 100u); }
+void pl_note_hit(pl_t *e, uint32_t note, uint32_t vel)
 {
     const uint32_t fresh = !any_key(e);                  /* no key was down: a new chord */
     uint32_t i;
     note &= 127u;
+    e->vel = (uint8_t)vel;
+    e->kept[note >> 5] &= ~(1u << (note & 31u));
+    e->lifted = 0;
     if (fresh)
         e->nsrc = 0;
     e->keys[note >> 5] |= 1u << (note & 31u);
@@ -636,12 +647,19 @@ void pl_note_on(pl_t *e, uint32_t note)
                 e->n[i].clk = 1.0f, e->n[i].step = 0;
         }
     }
+    for (i = 0; i < PL_NOTES; i++)
+        e->n[i].vel = e->vel;
     chord_set(e);
 }
 void pl_note_off(pl_t *e, uint32_t note)
 {
     uint32_t i;
     note &= 127u;
+    if (e->pedal) {                                      /* the pedal has it: as if the key were down */
+        if (key_down(e, note))
+            e->kept[note >> 5] |= 1u << (note & 31u);
+        return;
+    }
     e->keys[note >> 5] &= ~(1u << (note & 31u));
     if (!e->latch)
         src_held(e);
@@ -650,9 +668,9 @@ void pl_note_off(pl_t *e, uint32_t note)
             return;
         if (!e->nsrc) {
             pl_all_off(e);
-        } else {
-            home_set(e);
-            chord_set(e);
+        } else {                                         /* fingers never leave a chord together: home waits (pl_begin) */
+            e->lifted = 1;
+            e->lift_at = e->frames;
         }
         return;
     }
@@ -666,12 +684,26 @@ void pl_note_off(pl_t *e, uint32_t note)
 void pl_all_off(pl_t *e)
 {
     uint32_t i;
-    e->nsrc = 0;
+    e->nsrc = e->lifted = 0;
+    e->kept[0] = e->kept[1] = e->kept[2] = e->kept[3] = 0;
     e->keys[0] = e->keys[1] = e->keys[2] = e->keys[3] = 0;
     for (i = 0; i < PL_NOTES; i++)
         if (e->n[i].gate)
             release(e, &e->n[i]);
 }
+void pl_pedal(pl_t *e, int down)
+{
+    uint32_t i;
+    const uint8_t was = e->pedal;
+    e->pedal = down != 0;
+    for (i = 0; was && !down && i < 128u; i++)
+        if (e->kept[i >> 5] >> (i & 31u) & 1u) {
+            e->kept[i >> 5] &= ~(1u << (i & 31u));
+            pl_note_off(e, i);
+        }
+}
+void pl_bend(pl_t *e, float semitones) { e->bend_to = semitones; }
+void pl_wheel(pl_t *e, float to) { e->wheel = to; }
 void pl_all_cut(pl_t *e)
 {
     uint32_t i;
@@ -811,7 +843,8 @@ void pl_begin(pl_t *e)
             e->clk = 0.0f;
     }
     if (e->panic) {
-        e->panic = 0;
+        e->panic = e->pedal = 0;
+        e->bend_to = e->wheel = 0.0f;
         pl_all_cut(e);
         for (i = 0; i < PL_VOICES; i++)
             e->v[i].on = 0, e->v[i].fade_d = 0.0f, e->v[i].fade_at = 255u;
@@ -855,7 +888,7 @@ void pl_begin(pl_t *e)
     } else if (e->cap < PL_NOTES && pl_quiet(e)) {
         e->cap = PL_NOTES;
     }
-    if (e->prog != (e->s.p[P_PROG] != 0u))
+    if (e->prog != prog_wanted(e))
         prog_on_off(e);
     else if (e->prog && e->nsrc && pl_gated(e))
         chord_set(e);                                    /* (a knob may have turned: the chord, the voicing, the scale) */
@@ -863,9 +896,20 @@ void pl_begin(pl_t *e)
         e->bpm = (float)e->s.p[P_TEMPO];
     while (e->q_r != e->q_w) {
         const uint32_t at = e->q_r % sizeof e->q_note;
-        if (e->q_vel[at]) pl_note_on(e, e->q_note[at]);
+        if (e->q_vel[at]) pl_note_hit(e, e->q_note[at], e->q_vel[at]);
         else pl_note_off(e, e->q_note[at]);
         e->q_r++;
+    }
+    if (e->lifted && e->frames - e->lift_at > (uint32_t)(0.15f * PL_SR)) {               /* some keys stayed: the lowest is home */
+        e->lifted = 0;
+        if (e->prog && e->nsrc && pl_gated(e))
+            home_set(e), chord_set(e);
+    }
+    if (e->bend != e->bend_to) {                         /* what sounds bends too (a string only from its next grain) */
+        const float d = e->bend_to - e->bend, by = fm_fabsf(d) < 0.002f ? d : d * 0.35f, ratio = fm_exp2f(by * (1.0f / 12.0f));
+        e->bend = fm_fabsf(d) < 0.002f ? e->bend_to : e->bend + by;
+        for (i = 0; i < PL_VOICES; i++)
+            e->v[i].hz *= ratio;
     }
     steady = e->s.p[P_PICK] == PICK_SMOOTH;
     for (k = 0; k < PL_STEPS; k++) {

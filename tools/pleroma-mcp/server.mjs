@@ -66,7 +66,7 @@ const list = x => (Array.isArray(x) ? x : String(x).split(/[\s,+&]+/)).map(s => 
 /* other words for some of them */
 const ALSO = { reverb: 'fx.space', room: 'fx.space', hall: 'fx.space', ambience: 'fx.space', delay: 'fx.echo', distortion: 'fx.drive', overdrive: 'fx.drive', saturation: 'fx.drive', bitcrush: 'fx.crush', bitcrusher: 'fx.crush', 'lo-fi': 'fx.crush',
   compression: 'fx.compress', compressor: 'fx.compress', volume: 'level', loudness: 'level', bpm: 'rhythm.tempo', brightness: 'map.x', cutoff: 'map.x', noisiness: 'map.y', density: 'grain.rate', length: 'grain.stretch', sustain: 'grain.stretch', 'fade in': 'fade.attack', 'fade out': 'fade.release', 'delay time': 'fx.echo_time',
-  chords: 'chords.progression', 'chord progression': 'chords.progression', chord: 'chords.type', root: 'notes.key' };
+  chords: 'chords.progression', 'chord progression': 'chords.progression', chord: 'chords.type', velocity: 'notes.velocity', root: 'notes.key' };
 function find(k) {
   const said = String(k).trim().toLowerCase(), key = ALSO[said] ?? said, c = pl.byKey.get(key) ?? pl.controls.find(q => q.label.toLowerCase() === key || q.key.replace(/^.*\./, '') === key);
   if (c) return c;
@@ -147,12 +147,15 @@ async function change(what, sets, tell = true) {
 }
 /* which chord progression runs, 0 none (Pleroma before 0.3 has none) */
 const progression = () => (pl.byKey.has('chords.progression') ? pl.get('chords.progression') : 0);
+const isMine = () => progression() === pl.control('chords.progression').hi;
 /* what a control needs before it is heard */
 function idle(c) {
   const r = pl.get('rhythm'), p = pl.get('pick'), g = progression(), need = {
-    'grain.rate': (r !== 0 && 'rhythm FREE') || (p === 3 && 'pick other than SMOOTH'), 'rhythm.tempo': !r && !g && !(pl.get('fx.echo') && pl.byKey.has('fx.echo_time') && pl.get('fx.echo_time')) && 'rhythm GRID or EUCLID, a chord progression, or an fx.echo_time other than TAPE', 'fx.echo_time': !pl.get('fx.echo') && 'fx.echo above 0', 'chords.each': !g && 'a chords.progression', 'chords.type': !g && 'a chords.progression', 'chords.voicing': !g && 'a chords.progression', 'notes.key': g && 'chords.progression OFF: with one, the lowest key held is the key', 'rhythm.step': !r && 'rhythm GRID or EUCLID', 'rhythm.swing': !r && 'rhythm GRID or EUCLID', 'euclid.accent': !r && 'rhythm GRID or EUCLID',
+    'grain.rate': (r !== 0 && 'rhythm FREE') || (p === 3 && 'pick other than SMOOTH'), 'rhythm.tempo': !r && !g && !(pl.get('fx.echo') && pl.byKey.has('fx.echo_time') && pl.get('fx.echo_time')) && 'rhythm GRID or EUCLID, a chord progression, or an fx.echo_time other than TAPE', 'fx.echo_time': !pl.get('fx.echo') && 'fx.echo above 0', 'chords.each': !g && 'a chords.progression', 'chords.type': !g && 'a chords.progression', 'chords.voicing': !g && 'a chords.progression', 'notes.key': (g && 'chords.progression OFF: with one, the lowest key held is the key') || (!pl.get('notes.scale') && 'a notes.scale'), 'rhythm.step': !r && 'rhythm GRID or EUCLID', 'rhythm.swing': !r && 'rhythm GRID or EUCLID', 'euclid.accent': !r && 'rhythm GRID or EUCLID',
     'euclid.steps': r !== 2 && 'rhythm EUCLID', 'euclid.hits': r !== 2 && 'rhythm EUCLID', 'euclid.rotate': r !== 2 && 'rhythm EUCLID', 'move.speed': !pl.get('move') && 'move ORBIT or WANDER', 'move.size': !pl.get('move') && 'move ORBIT or WANDER',
     'loop.change': p !== 0 && 'pick LOOP', 'map.scatter': p === 3 && 'pick other than SMOOTH', 'grain.stretch': p === 3 && 'pick other than SMOOTH' }[c.key];
+  const own = /^chords\.(length|mine_)/.test(c.key) && (isMine() ? '' : 'chords.progression MINE');
+  if (own) return `${c.key} isn't heard now: it needs ${own}.`;
   return need ? `${c.key} isn't heard now: it needs ${need}.` : '';
 }
 const place = (x, y) => `${x < 64 ? 'dark' : x < 108 ? 'fairly dark' : x < 148 ? 'neither dark nor bright' : x < 192 ? 'fairly bright' : 'bright'}, ${y < 64 ? 'calm' : y < 108 ? 'fairly calm' : y < 148 ? 'between calm and noisy' : y < 192 ? 'fairly noisy' : 'noisy'}`;
@@ -186,11 +189,17 @@ const TOOLS = [
       return (await Promise.all(hit.map(async c => { const t = c.key === 'engines' ? null : await words(c);
         return `${c.key} = ${await reads(c)}; ${t ? (c.choices ? t.join(', ') : `${t[0]} to ${t[t.length - 1]}`) : `any of ${ENGINES.join(', ')}`}. ${c.help.replace(/\n/g, ' ') || 'Which kinds of sound the map plays.'} [${c.scope ? `GLO, line ${c.knob}` : c.knob > 4 ? K[c.knob] : `${PAGES[c.page][1]}, ${K[c.knob]}`}]`; }))).join('\n');
     } },
-  { name: 'set_parameters', title: 'Change controls', description: 'Changes one or more controls, heard at once, as one step for undo. Values as the screen shows them: "20/S", "45%", "+12 ST", "EUCLID", "MAJ PENTA", 120, or for engines a list such as ["FM", "PLUCK"]. For a slow change of the cursor use move_on_map.',
+  { name: 'set_parameters', title: 'Change controls', description: 'Changes one or more controls, heard at once, as one step for undo. A chords.progression may also be steps of your own, such as "1-4-6-2". Values as the screen shows them: "20/S", "45%", "+12 ST", "EUCLID", "MAJ PENTA", 120, or for engines a list such as ["FM", "PLUCK"]. For a slow change of the cursor use move_on_map.',
     props: { changes: { type: 'array', minItems: 1, maxItems: 40, items: { type: 'object', properties: { name: { type: 'string', description: 'as in list_parameters, such as fx.echo' }, value: any }, required: ['name', 'value'] } } }, need: ['changes'],
     async run({ changes: list_ }) {
       const sets = [], notes = [];
-      for (const { name, value } of list_) { const c = find(name), v = await valueOf(c, value); sets.push([c, v.value]); if (v.end) notes.push(`${c.key} goes no further.`); }
+      for (const { name, value } of list_) {
+        /* a progression that isn't on the list becomes the person's own */
+        const own = /^\s*[1-7]([-\s,]+[1-7]){0,7}\s*$/.test(String(value)) && find(name).key === 'chords.progression' && pl.byKey.has('chords.length') && String(value).match(/[1-7]/g);
+        if (own && !(await words(find(name))).includes(own.join('-'))) {
+          sets.push([pl.control('chords.length'), own.length], ...own.map((d, n) => [pl.control(`chords.mine_${n + 1}`), +d]), [pl.control('chords.progression'), pl.control('chords.progression').hi]);
+          continue;
+        } const c = find(name), v = await valueOf(c, value); sets.push([c, v.value]); if (v.end) notes.push(`${c.key} goes no further.`); }
       const said = await change(sets.map(([c]) => c.key).join(', '), sets);
       return [...said, ...new Set([...notes, ...sets.map(([c]) => idle(c)).filter(Boolean)])].join('\n');
     } },

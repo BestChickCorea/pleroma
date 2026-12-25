@@ -92,3 +92,15 @@ reboot
 wait 700
 expect p_36 >20
 expect p_30 3
+# and 0.4.0: a scene that counts its parameters, read by a firmware with more of them
+flash_load build/shots/v040.img
+reboot
+wait 700
+expect slot 16
+expect edited 0
+expect p_0 118
+expect p_30 3
+expect p_35 >5
+expect p_38 0
+expect p_39 4
+expect p_41 5

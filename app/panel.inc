@@ -34,8 +34,10 @@ static void compare_off(void)
     cur = ui.keep;
     post(&cur);
 }
+static void rec_end(void) { ui.rec = eng.prog_mute = 0; }
 static void slot_go(uint32_t s)
 {
+    rec_end();
     ui.compare = 0;
     set.slot = (uint8_t)s;
     slot_scene(s, &stored);
@@ -212,8 +214,13 @@ static void turn(uint32_t enc, int32_t e)
         }
         return;
     }
+    if (ui.page == PG_MINE && enc == EN_K1) {
+        ui.mine = (uint8_t)clamp((int32_t)ui.mine + (e > 0 ? 1 : -1), 0, (int32_t)cur.p[P_MINE] - 1);
+        ui.touched = NONE;
+        return;
+    }
     id = enc == EN_ALGO ? (int32_t)P_PICK : enc == EN_PRESET ? (int32_t)P_MOVE : knob_param(enc - EN_K1);
-    if (ui.sel_down && enc == EN_K4 && (ui.page == PG_RHYTHM || ui.page == PG_PATTERN || ui.page == PG_CHORDS))
+    if (ui.sel_down && enc == EN_K4 && (ui.page == PG_RHYTHM || ui.page == PG_PATTERN || ui.page == PG_CHORDS || ui.page == PG_MINE))
         id = P_TEMPO;                    /* (as on FM 101's rhythm pages) */
     if (id == NONE)
         return;
@@ -231,7 +238,9 @@ static void turn(uint32_t enc, int32_t e)
 /* ---- buttons ---- */
 static void go(uint8_t page)
 {
-    static const char *const SAY[NPAGES] = {"MAP", "GRAIN", "MOVEMENT", "RHYTHM", "PATTERN", "NOTES", "EFFECTS", "ENGINES", "WAVETABLES", "SETTINGS", "CHORDS", "LEVELS AND ECHO TIME", "FADES"};
+    static const char *const SAY[NPAGES] = {"MAP", "GRAIN", "MOVEMENT", "RHYTHM", "PATTERN", "NOTES", "EFFECTS", "ENGINES", "WAVETABLES", "SETTINGS", "CHORDS", "LEVELS AND ECHO TIME", "FADES", "YOUR CHORDS"};
+    if (page != PG_MINE)
+        rec_end();
     ui.page = page;
     ui.saving = 0;
     ui.touched = NONE;
@@ -278,7 +287,7 @@ static void press(uint32_t b, uint32_t held)
     case B_LFO: go(PG_MOVE); break;
     case B_ARP:
         if (!sh) {
-            go(ui.page == PG_RHYTHM ? PG_PATTERN : ui.page == PG_PATTERN ? PG_CHORDS : PG_RHYTHM);
+            go(ui.page == PG_RHYTHM ? PG_PATTERN : ui.page == PG_PATTERN ? PG_CHORDS : ui.page == PG_CHORDS && cur.p[P_PROG] == PROG_MINE ? PG_MINE : PG_RHYTHM);
             break;
         }
         ui.latch = !ui.latch;
@@ -314,6 +323,17 @@ static void press(uint32_t b, uint32_t held)
             ui.latch = ui.play = eng.latch = 0;
             eng.panic = 1;
             app_say("SILENCE", "EVERYTHING STOPPED");
+            break;
+        }
+        if (ui.page == PG_MINE) {        /* write the progression by playing it: home first, one key a chord */
+            if (ui.rec) {
+                rec_end();
+                app_say(ui.rec_n ? "WRITTEN" : "NOTHING PLAYED", ui.rec_n ? "HOLD ONE KEY, OR PLAY" : "IT IS AS IT WAS");
+            } else {
+                ui.rec = eng.prog_mute = 1;
+                ui.rec_n = 0;
+                app_say("PLAY THE HOME KEY FIRST", "THEN EACH NEXT CHORD'S. REC ENDS");
+            }
             break;
         }
         eng.deal_loop = 1;
@@ -369,6 +389,25 @@ static void zoom_tick(uint32_t now)
 }
 
 /* ---- keys ---- */
+static void rec_key(int32_t note)        /* the first is home; the others the scale's nearest steps over it */
+{
+    uint32_t deg;
+    char t[24];
+    if (!ui.rec_n) {
+        compare_off();
+        ui.rec_home = eng.home = (uint8_t)note;          /* (muted, the engine leaves it alone: the screen names the chords by it) */
+        eng.minor = 0;
+    }
+    deg = pl_degree_near(pl_prog_scale(&cur, 0), note - (int32_t)ui.rec_home);
+    set_param(P_MINE1 + ui.rec_n, (int32_t)deg + 1);
+    ui.mine = ui.rec_n++;
+    set_param(P_MINE, ui.rec_n);
+    ui.redraw = 1;
+    put_n(put(put_n(put(t, "CHORD "), ui.rec_n), " IS "), (int32_t)deg + 1);
+    app_say(t, ui.rec_n == 8u ? "THAT IS ALL EIGHT" : "REC ENDS");
+    if (ui.rec_n == 8u)
+        rec_end();
+}
 static void keys_in(void)
 {
     const uint32_t ch = set.midi_ch ? set.midi_ch - 1u : 0u;
@@ -382,6 +421,8 @@ static void keys_in(void)
         if ((keys & bit) && !(ui.keys & bit)) {
             const int32_t note = clamp(53 + (int32_t)k + 12 * set.octave, 0, 127);
             save_touch();
+            if (ui.rec)
+                rec_key(note);
             ui.held[k] = (int8_t)note;
             if (!(ui.keys & keys) || !ui.keys)
                 ui.nchord = 0;           /* a new chord: PLAY's from now on */
@@ -428,7 +469,7 @@ static void input(void)
 
 static void lights(uint32_t now)
 {
-    static const uint8_t B[NPAGES] = {B_HOME, B_ENV, B_LFO, B_ARP, B_ARP, B_SEQ, B_FX, B_EDIT, B_EDIT, B_GLO, B_ARP, B_FX, B_ENV};
+    static const uint8_t B[NPAGES] = {B_HOME, B_ENV, B_LFO, B_ARP, B_ARP, B_SEQ, B_FX, B_EDIT, B_EDIT, B_GLO, B_ARP, B_FX, B_ENV, B_ARP};
     uint32_t lit = ui.btn | 1u << B[ui.page], keys = ui.keys, i;
     (void)now;
     if (ui.play)
