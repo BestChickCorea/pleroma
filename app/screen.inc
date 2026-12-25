@@ -10,6 +10,25 @@ static void frame(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c)
 {
     cv_rect(x, y, w, 1, c), cv_rect(x, y + h - 1, w, 1, c), cv_rect(x, y, 1, h, c), cv_rect(x + w - 1, y, 1, h, c);
 }
+/* The screen goes out in strips over a slow line: 13 to 38 ms for the large one, and the next can't be drawn meanwhile. So a
+ * strip that is as it was stays: what is sent is remembered by a sum of it. Each goes out every two seconds all the same */
+static struct { uint32_t sum, at; } sent[8];             /* by its place, y / 24 */
+static void strips_forget(void) { memset(sent, 0, sizeof sent); }
+static void strip(uint32_t y)
+{
+    const uint32_t n = cv_w * cv_h / 2u, now = plat_ms();
+    uint32_t i, h = 1, k = 0;
+    for (i = 0; i < n; i++) {
+        k += 0x9E3779B9u;                /* (a place's own number: a thing that moves changes the sum, wherever to) */
+        h = (h << 5 | h >> 27) ^ ((cv_px[2u * i] | (uint32_t)cv_px[2u * i + 1u] << 16) + k);
+    }
+#ifndef STRIPS_ALWAYS
+    if (h == sent[y / 24u].sum && now - sent[y / 24u].at < 2000u)
+        return;
+#endif
+    sent[y / 24u].sum = h, sent[y / 24u].at = now;
+    cv_blit(0, y);
+}
 static uint32_t wrap(int32_t x, int32_t y, int32_t w, const felucca_font_t *f, int32_t lh, uint32_t most, const char *s, uint16_t col)
 {
     char line[64];
@@ -92,7 +111,7 @@ static void glow_tick(void)              /* which grains have begun since the la
 static void v_map(void)
 {
     const int smooth_ = cur.p[P_PICK] == PICK_SMOOTH;
-    const float cx = eng.cx, cy = eng.cy, r = fm_minf(180.0f, (float)cur.p[P_SCATTER] + eng.press * (float)cur.p[P_PRESS]);
+    const float cx = eng.cx, cy = eng.cy, r = pl_reach(&eng);
     const int32_t x = map_x(cx), y = map_y(cy);
     uint32_t i, pass;
     char t[24], *p;
@@ -224,9 +243,8 @@ static void v_fx(void)
 static void chord_name(uint32_t deg, char *t, char *q)
 {
     *q = 0;
-    static const char *const N[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
     const uint32_t m = pl_prog_scale(&cur, eng.minor), r = pl_degree(m, deg), third = pl_degree(m, deg + 2u) - r, fifth = pl_degree(m, deg + 4u) - r;
-    put(t, N[(eng.home + r + cur.p[P_SHIFT]) % 12u]);
+    put(t, PL_NOTE[(eng.home + r + cur.p[P_SHIFT]) % 12u]);
     if (cur.p[P_CHORD] == CH_FIFTH) put(q, "5");
     else if (cur.p[P_CHORD] == CH_SUS) put(q, "sus");
     else if (third < 4u) put(q, fifth < 7u ? "dim" : "m");
@@ -252,9 +270,7 @@ static void chord_boxes(uint32_t n, int32_t now, int32_t sel, float at)
         draw_chord(x + 4, y + (h - (rows == 1u ? 26 : 16)) / 2, w - 9, rows == 1u ? &FONT_M : &FONT_B, rows == 1u ? 6 : 0, ui.page == PG_MINE ? cur.p[P_MINE1 + i] - 1u : pl_prog_degree(&cur, i), lit ? C_WHITE : C_HI);
         if (lit)
             cv_rect(x, y + h - 6, (int32_t)((float)(w - 3) * at), 3, C_WHITE);
-        if (lit ? sel < 0 : (int32_t)i == sel)
-            frame(x, y, w - 3, h - 3, C_WHITE);
-        if (lit && (int32_t)i == sel)
+        if (sel < 0 ? lit : (int32_t)i == sel)
             frame(x, y, w - 3, h - 3, C_WHITE);
     }
 }
@@ -505,7 +521,7 @@ static void draw_foot(uint32_t now)
             const int32_t w = ((int32_t)cur.p[id] - PARAM[id].min) * 224 / (PARAM[id].max - PARAM[id].min);
             cv_rect(8, 45, 224, 2, C_DIM), cv_rect(8, 45, w, 2, C_HI);
         }
-        cv_blit(0, 142);
+        strip(142);
         return;
     }
     for (i = 0; i < 4u && !ui.saving; i++) {
@@ -523,7 +539,7 @@ static void draw_foot(uint32_t now)
             cv_rect(x + 3, 40, 51, 2, C_DIM), cv_rect(x + 3, 40, w, 2, C_HI);
         }
     }
-    cv_blit(0, 142);
+    strip(142);
 }
 static uint32_t machine(char *t)         /* the load, the cores, and fewer notes when it sheds */
 {
@@ -546,7 +562,7 @@ static void draw_words(void)             /* what was turned last, or what the pa
     cv_text(6, 37, &FONT_T, t, C_GRAY);
     if (ui.play || ui.latch)
         cv_text(234 - text_w(&FONT_T, ui.play ? "PLAYING" : "LATCH"), 37, &FONT_T, ui.play ? "PLAYING" : "LATCH", C_HI);
-    cv_blit(0, 190);
+    strip(190);
 }
 static void draw_below(void)             /* the settings and the save page have no knobs to show: words in their place */
 {
@@ -561,7 +577,7 @@ static void draw_below(void)             /* the settings and the save page have 
         machine(put(t, "PLEROMA " APP_VERSION "   "));
         cv_text(8, 85, &FONT_T, t, C_GRAY);
     }
-    cv_blit(0, 142);
+    strip(142);
 }
 static void draw_zoom(void)              /* the page as four rows, as large as each will go */
 {
@@ -578,14 +594,20 @@ static void draw_zoom(void)              /* the page as four rows, as large as e
         for (k = 0; k < 2u && text_w(F[k], t) > 226; k++)
             ;
         cv_text(8, 18, F[k], t, C_WHITE);
-        cv_blit(0, 24u + i * 54u);
+        strip(24u + i * 54u);
     }
 }
 
 static void draw(uint32_t now)
 {
     char t[24];
+    static uint8_t was;
+    const uint8_t layout = (uint8_t)(ui.saving || ui.page == PG_GLO);
     const int large = (ui.zoom || set.large) && !ui.saving && ui.page != PG_WAVES && ui.page != PG_GLO;
+    if (was != (layout | large << 1)) {  /* the strips lie elsewhere now */
+        was = (uint8_t)(layout | large << 1);
+        strips_forget();
+    }
     glow_tick();
     cv_begin(240, 24, C_BLACK);
     if (ui.msg_until) {
@@ -613,15 +635,15 @@ static void draw(uint32_t now)
             }
         }
     }
-    cv_blit(0, 0);
+    strip(0);
     if (large) {
         draw_zoom();
         return;
     }
     cv_begin(240, PIC_H, C_BLACK);
     page_body();
-    cv_blit(0, 24);
-    if (ui.saving || ui.page == PG_GLO) {
+    strip(24);
+    if (layout) {
         draw_below();
         return;
     }

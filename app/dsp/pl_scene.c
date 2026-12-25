@@ -132,10 +132,11 @@ uint32_t pl_chord(const scene_t *s, int minor, uint32_t home, uint32_t deg, uint
     return n;
 }
 
-static char *put(char *d, const char *s) { while (*s) *d++ = *s++; *d = 0; return d; }
-static char *num(char *d, int32_t v)
+const char *const PL_NOTE[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
+char *pl_put(char *d, const char *s) { while (*s) *d++ = *s++; *d = 0; return d; }
+char *pl_num(char *d, int32_t v)
 {
-    char t[8];
+    char t[12];
     uint32_t n = 0, u = (uint32_t)(v < 0 ? -v : v);
     if (v < 0) *d++ = '-';
     do t[n++] = (char)('0' + u % 10u); while (u /= 10u);
@@ -146,44 +147,43 @@ static char *num(char *d, int32_t v)
 static void secs(char *t, float s)
 {
     const int32_t ms = (int32_t)(s * 1000.0f + 0.5f), tenths = (int32_t)(s * 10.0f + 0.5f);
-    if (ms < 995) { put(num(t, ms < 100 ? ms : (ms + 5) / 10 * 10), " MS"); return; }
-    t = num(t, tenths / 10);
+    if (ms < 995) { pl_put(pl_num(t, ms < 100 ? ms : (ms + 5) / 10 * 10), " MS"); return; }
+    t = pl_num(t, tenths / 10);
     *t++ = '.';
-    put(num(t, tenths % 10), " S");
+    pl_put(pl_num(t, tenths % 10), " S");
 }
 void pl_param_text(const scene_t *s, uint32_t id, char *t)
 {
     static const char *const PICK[PICKS] = {"LOOP", "CHAIN", "SCATTER", "SMOOTH"}, *const MOVE[MOVES] = {"OFF", "ORBIT", "WANDER"},
         *const RHY[RHYTHMS] = {"FREE", "GRID", "EUCLID"}, *const DIV[9] = {"1/4", "1/4T", "1/8", "1/8T", "1/16", "1/16T", "1/32", "1/32T", "1/64"},
-        *const KEY[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"},
         *const EACH[5] = {"1 BEAT", "2 BEATS", "1 BAR", "2 BARS", "4 BARS"}, *const CHORD[CHORDS] = {"TRIAD", "SEVENTH", "NINTH", "SUS", "FIFTH"},
         *const TIME[TIMES] = {"TAPE", "1/16", "1/8T", "1/8", "1/8 DOT", "1/4", "1/8+DOT"}, *const VOICING[VOICINGS] = {"SMOOTH", "WIDE", "BLOCK"};
     const int32_t v = s->p[id];
     switch (id) {
-    case P_PICK: put(t, PICK[v % PICKS]); break;
-    case P_MOVE: put(t, MOVE[v % MOVES]); break;
-    case P_RHYTHM: put(t, RHY[v % RHYTHMS]); break;
-    case P_DIV: put(t, DIV[v % 9]); break;
-    case P_KEY: put(t, KEY[v % 12]); break;
-    case P_SCALE: put(t, SCALES[(uint32_t)v % PL_SCALES].name); break;
-    case P_CLOCKS: put(t, v ? "OWN" : "SHARED"); break;
-    case P_RATE: put(num(t, (int32_t)(pl_free_rate((uint32_t)v) + 0.5f)), "/S"); break;
-    case P_STRETCH: if (v < 3) put(t, "NATURAL"); else if (v > 124) put(t, "FULL"); else put(num(t, v * 100 / 127), "%"); break;
-    case P_PROG: put(t, PROG[(uint32_t)v % PROGS].name); break;
-    case P_EACH: put(t, EACH[v % 5]); break;
-    case P_CHORD: put(t, CHORD[v % CHORDS]); break;
-    case P_VOICING: put(t, VOICING[v % VOICINGS]); break;
-    case P_ATTACK: if (v) secs(t, pl_attack_s((uint32_t)v)); else put(t, "NONE"); break;
+    case P_PICK: pl_put(t, PICK[v % PICKS]); break;
+    case P_MOVE: pl_put(t, MOVE[v % MOVES]); break;
+    case P_RHYTHM: pl_put(t, RHY[v % RHYTHMS]); break;
+    case P_DIV: pl_put(t, DIV[v % 9]); break;
+    case P_KEY: pl_put(t, PL_NOTE[v % 12]); break;
+    case P_SCALE: pl_put(t, SCALES[(uint32_t)v % PL_SCALES].name); break;
+    case P_CLOCKS: pl_put(t, v ? "OWN" : "SHARED"); break;
+    case P_RATE: pl_put(pl_num(t, (int32_t)(pl_free_rate((uint32_t)v) + 0.5f)), "/S"); break;
+    case P_STRETCH: if (v < 3) pl_put(t, "NATURAL"); else if (v > 124) pl_put(t, "FULL"); else pl_put(pl_num(t, v * 100 / 127), "%"); break;
+    case P_PROG: pl_put(t, PROG[(uint32_t)v % PROGS].name); break;
+    case P_EACH: pl_put(t, EACH[v % 5]); break;
+    case P_CHORD: pl_put(t, CHORD[v % CHORDS]); break;
+    case P_VOICING: pl_put(t, VOICING[v % VOICINGS]); break;
+    case P_ATTACK: if (v) secs(t, pl_attack_s((uint32_t)v)); else pl_put(t, "NONE"); break;
     case P_RELEASE: secs(t, pl_release_s((uint32_t)v)); break;
-    case P_ECHOTIME: put(t, TIME[v % TIMES]); break;
-    case P_COMPRESS: if (v) put(num(t, v), "%"); else put(t, "OFF"); break;
-    case P_CHANGE: case P_SWING: case P_ACCENT: put(num(t, v), "%"); break;
-    case P_VELOCITY: if (v) put(num(t, v), "%"); else put(t, "OFF"); break;
-    case P_SPREAD: if (v) put(num(put(t, "+"), v), " ST"); else put(t, "NONE"); break;
-    case P_SHIFT: num(v > 24 ? put(t, "+") : t, v - 24); break;
-    case P_DRIVE: case P_CRUSH: case P_ECHO: case P_SPACE: if (!v) { put(t, "OFF"); break; }
+    case P_ECHOTIME: pl_put(t, TIME[v % TIMES]); break;
+    case P_COMPRESS: if (v) pl_put(pl_num(t, v), "%"); else pl_put(t, "OFF"); break;
+    case P_CHANGE: case P_SWING: case P_ACCENT: pl_put(pl_num(t, v), "%"); break;
+    case P_VELOCITY: if (v) pl_put(pl_num(t, v), "%"); else pl_put(t, "OFF"); break;
+    case P_SPREAD: if (v) pl_put(pl_num(pl_put(t, "+"), v), " ST"); else pl_put(t, "NONE"); break;
+    case P_SHIFT: pl_num(v > 24 ? pl_put(t, "+") : t, v - 24); break;
+    case P_DRIVE: case P_CRUSH: case P_ECHO: case P_SPACE: if (!v) { pl_put(t, "OFF"); break; }
         /* fall through */
-    default: num(t, v); break;
+    default: pl_num(t, v); break;
     }
 }
 

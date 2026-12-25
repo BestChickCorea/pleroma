@@ -8,7 +8,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { simLink } from './sim.mjs';
-import { Pleroma } from '../web/control/pl.js';
+import { Pleroma, PAGES } from '../web/control/pl.js';
 
 const [wasm, flag] = process.argv.slice(2);
 const out = fileURLToPath(new URL('../web/control/controls.json', import.meta.url));
@@ -16,7 +16,7 @@ const pl = await new Pleroma(simLink(wasm)).open(), texts = {};
 const { slot } = await pl.state();
 for (const c of pl.controls) if (!c.choices && c.key !== 'engines') texts[c.key] = await pl.texts(c);
 const json = JSON.stringify({ version: pl.version, factory: pl.factory, slot, controls: pl.controls, values: pl.values, lit: pl.lit, texts,
-  names: await pl.names(), map: await pl.map(), waves: await pl.waves() }) + '\n';
+  idle: [...await pl.why()], pages: PAGES, names: await pl.names(), map: await pl.map(), waves: await pl.waves() }) + '\n';
 const bare = s => s.replace(/"version":"[^"]*"/, '');
 if (flag === '--check') {
   let had = '';

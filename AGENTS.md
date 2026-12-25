@@ -10,3 +10,8 @@
 - `corpus_data.h` and `wave_data.h` are generated. A change to a voice in `pl_engine.c` means running `tools/generate_corpus.py` again.
 - Before saying it works: `./build.sh`. Then say what was run, what was only read, and what still needs a real FM-1.
 - Never flash a unit or publish a release unless asked for that exact step.
+- Commit `site/`, `docs/readme` and `docs/img` once for each release, not with every build: each time adds some 3 MB to the
+  repository for good. (`git checkout site docs/img docs/readme` puts them back after a trial build.)
+- Why a control does nothing just now is said in one place, `idle_why` in `app/app.c`: the screen, the page of controls and the
+  helper all ask it. Text and note names: `pl_put`, `pl_num`, `PL_NOTE`.
+- A strip of the screen goes out only when it has changed (`strip` in `app/screen.inc`), so draw every strip whole.

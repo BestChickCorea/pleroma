@@ -101,8 +101,10 @@ async function pump() {
         if (!litWaiting && got.join() !== lit.join()) { lit = got.slice(); drawWaves(); }
       }
     }
+    idleNow = await pl.why(); useful();
   } catch (e) { lost(e); }
   busy = false;
+  if (waiting.size || litWaiting) pump();                       /* (moved while it asked) */
 }
 const idle = async () => { for (let n = 0; (busy || waiting.size || litWaiting) && live && n < 100; n++) await wait(20); };
 
@@ -137,6 +139,7 @@ function control(key) {
   const words_ = v => { const t = says[v - c.lo] && says.length > 1 ? says[v - c.lo].replace(/^[A-Z]+: /, '').replace(/^./, x => x.toUpperCase()) : says[0]; if (ex.textContent !== t) ex.textContent = t; };
   const show = cell.show; cell.show = v => { show(v); words_(v); };
   row.dataset.key = key;
+  cell.row = row;
   cells.push(cell);
   return row;
 }
@@ -260,12 +263,10 @@ function build() {
   cells.forEach(e => e.show(values[e.c.i])); after(); drawWaves(); lock(); marks();
 }
 function after() { cursor(); drawSteps(); useful(); }
-/* what does nothing just now is quieter, and says why in its place's title */
+/* what does nothing just now is quieter, and says why when pointed at: the firmware's own word (pl.why) */
+let idleNow = new Map(SNAP.idle);
 function useful() {
-  const r = at('rhythm'), p = at('pick');
-  const off = { 'grain.rate': r !== 0 || p === 3, 'rhythm.tempo': !r && !at('chords.progression') && !(at('fx.echo') && at('fx.echo_time')), 'fx.echo_time': !at('fx.echo'), 'chords.each': !at('chords.progression'), 'chords.type': !at('chords.progression'), 'chords.voicing': !at('chords.progression'), 'notes.key': !!at('chords.progression') || !at('notes.scale'), 'rhythm.step': !r, 'rhythm.swing': !r, 'euclid.steps': r !== 2, 'euclid.hits': r !== 2, 'euclid.rotate': r !== 2, 'euclid.accent': !r,
-    'move.speed': !at('move'), 'move.size': !at('move'), 'loop.change': p !== 0, 'map.scatter': p === 3, 'grain.stretch': p === 3 };
-  for (const [k, v] of Object.entries(off)) root.querySelector(`[data-key="${k}"]`)?.classList.toggle('unused', v);
+  for (const { c, row } of cells) if (row) { const why = idleNow.get(c.key); row.classList.toggle('unused', !!why); row.title = why ? why.charAt(0) + why.slice(1).toLowerCase() : ''; }
   const mine = at('chords.progression') === byKey.get('chords.progression').hi, card = root.querySelector('.plc-card.p13');       /* (MINE: the last) */
   if (card) card.hidden = !mine;
   if (mine) for (let n = 1; n <= 8; n++) { const row = root.querySelector(`[data-key="chords.mine_${n}"]`); if (row) row.hidden = n > at('chords.length'); }
@@ -327,7 +328,9 @@ async function follow() {
           await pl.read();
           if (!waiting.size && !litWaiting && !busy && !held) {
             const old = values; values = pl.values.slice();
-            spec.forEach(c => { if (old[c.i] !== values[c.i]) paint(c); });
+            const turned = spec.filter(c => old[c.i] !== values[c.i]);
+            if (turned.length) idleNow = await pl.why();
+            turned.forEach(paint);
             if (pl.lit.join() !== lit.join()) { lit = pl.lit.slice(); drawWaves(); }
           }
         }
@@ -384,7 +387,7 @@ async function connect() {
       }
     }
     if (!pl) throw new Error(why);
-    spec = pl.controls; values = pl.values.slice(); lit = pl.lit.slice(); names = await pl.names(); saved = await pl.saved();
+    spec = pl.controls; values = pl.values.slice(); lit = pl.lit.slice(); names = await pl.names(); saved = await pl.saved(); idleNow = await pl.why();
     if (pl.version.toUpperCase() !== SNAP.version.toUpperCase()) {   /* another build: its own words and pictures */
       words = new Map();
       for (const c of spec) if (!c.choices && c.key !== 'engines') words.set(c.key, await pl.texts(c));

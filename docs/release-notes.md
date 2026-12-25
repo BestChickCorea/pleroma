@@ -1,7 +1,7 @@
 <!-- What was tried on a real FM-1 and with which build, and what was not. Update it before each release. -->
-# Pleroma 0.5.0-beta
+# Pleroma 0.5.1-beta
 
-**This is a beta. One real FM-1 has run it so far.** [Play it in your browser](https://bestchickcorea.github.io/pleroma/emu/): that is the firmware itself, with sound.
+**This is a beta. One real FM-1 has run 0.5.0-beta; 0.5.1 has been tested on a computer only.** [Play it in your browser](https://bestchickcorea.github.io/pleroma/emu/): that is the firmware itself, with sound.
 To try it on an FM-1 is at your own risk. Make a full copy with [M-Flasher](https://github.com/jvitkauskas/m-flasher) first.
 
 ### New
@@ -18,6 +18,8 @@ To try it on an FM-1 is at your own risk. Make a full copy with [M-Flasher](http
 
 ### Fixed
 
+* The screen sends only what changed, so knobs and buttons wait less.
+* The circle on the map follows the mod wheel.
 * HITS no longer goes past STEPS.
 * SEL + SAVE's plain scene is called INIT, not by the last scene's name.
 * The first note after switching on is on time.
@@ -30,7 +32,7 @@ new scenes:** an earlier Pleroma shows U01 to U16 as EMPTY. Make a backup on the
 
 More in the [changelog](https://github.com/BestChickCorea/pleroma/blob/main/CHANGELOG.md).
 
-### Tested on a real FM-1, with this version
+### Tested on a real FM-1, with 0.5.0-beta
 
 * It starts, and both cores run. It was updated from an earlier beta.
 * The load with four notes held: 10 to 13 % in all 16 scenes. With a progression of ninths changing every beat, a 10 s release and

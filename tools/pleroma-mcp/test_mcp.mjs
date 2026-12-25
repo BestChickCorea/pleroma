@@ -36,7 +36,7 @@ await tool('describe_sound', {}, /F01 FIRST LIGHT\nmap\.x = 120\n[^]*rhythm\.tem
 await tool('set_parameters', set(['grain.rate', '20/S'], ['fx.echo', '50%'], ['pick', 'chain'], ['notes.transpose', -12], ['notes.spread', '+7'], ['grain.stretch', 'full'], ['engines', ['voice', 'wave']], ['notes.scale', 'min penta'], ['notes.key', 'F#']),
   /grain\.rate: 9\/S -> 20\/S\nfx\.echo: 45 -> 6[34]\npick: LOOP -> CHAIN\nnotes\.transpose: 0 -> -12\nnotes\.spread: \+12 ST -> \+7 ST\ngrain\.stretch: 35% -> FULL\nengines: FM WAVETABLE PLUCK NOISE VOICE -> WAVETABLE VOICE\nnotes\.scale: MAJ PENTA -> MIN PENTA\nnotes\.key: C -> F#/);
 await tool('set_parameters', set(['drive', 30], ['fx.crush', 'off'], ['settings.tune', '5'], ['settings.large_print', true]), /fx\.drive: OFF -> 30\nfx\.crush: OFF -> OFF\nsettings\.tune: 0 CENTS -> \+5 CENTS\nsettings\.large_print: OFF -> ON/);
-await tool('set_parameters', set(['rhythm.tempo', 999]), /120 -> 240\nrhythm\.tempo goes no further\.\nrhythm\.tempo isn't heard now: it needs rhythm GRID or EUCLID/);
+await tool('set_parameters', set(['rhythm.tempo', 999]), /120 -> 240\nrhythm\.tempo goes no further\.\nrhythm\.tempo isn't heard now: it needs GRID or EUCLID\./);
 await tool('set_parameters', set(['notes.scale', 'banjo']), /not one of its values \(OFF, MAJOR/, no);
 await tool('set_parameters', set(['engines', []]), /One engine must stay on/, no);
 await tool('set_parameters', set(['engines', 'tuba']), /no engine/, no);
@@ -81,13 +81,14 @@ await tool('undo', {}, /wavetables/); await tool('undo', {}, /wavetables/); awai
 
 /* playing */
 await tool('play_chord', { chord: 'Cm7', seconds: 0.5 }, /Played C3 D#3 G3 A#3 for 0\.5/); await tool('fm1_status', {}, /Silent/);
+await tool('set_parameters', set(['fade.release', '3 s']), /-> [23]\.\d S/); await tool('play_chord', { chord: 'C', seconds: 0.3 }, /Played/); await tool('fm1_status', {}, /3 notes let go and still dying away/); await tool('stop', {}, /Silent/); await tool('fm1_status', {}, /Silent/); await tool('undo', {}, /fade/);
 await tool('play_chord', { chord: 'F# minor', octave: 4, hold: true }, /Playing F#4 A4 C#5 by itself/); await tool('fm1_status', {}, /3 notes sounding, playing by itself/);
 await tool('play_chord', { notes: ['C2', 'Bb3'], hold: true }, /C2 A#3/); await tool('fm1_status', {}, /2 notes sounding/);
 await tool('new_loop', {}, /Eight new steps/);
 await tool('play_chord', { chord: 'G', seconds: 0.5 }, /Playing G3 B3 D4 by itself, until stop\. PLAY was on already, so it doesn't end after 0\.5 seconds/); await tool('fm1_status', {}, /3 notes sounding, playing by itself/); await tool('stop', {}, /Silent/);
 await tool('set_parameters', set(['chord progression', '1-4-6-2-5']), /chords\.length: 4 -> 5\n[^]*chords\.mine_4: 4 -> 2[^]*chords\.progression: OFF -> MINE$/); await tool('undo', {}, /chords/); await tool('describe_sound', {}, /chords\.progression = OFF\n[^]*chords\.length = 4 \(not heard now\)/);
-await tool('set_parameters', set(['mine_2', 3]), /needs chords\.progression MINE/); await tool('undo', {}, /mine_2/);
-await tool('set_parameters', set(['chords.voicing', 'wide']), /isn't heard now: it needs a chords\.progression/); await tool('set_parameters', set(['chords', 'drift'], ['chords.type', 'ninth']), /OFF -> DRIFT/);
+await tool('set_parameters', set(['mine_2', 3]), /it needs progression MINE\./); await tool('undo', {}, /mine_2/);
+await tool('set_parameters', set(['chords.voicing', 'wide']), /isn't heard now: it needs a progression\./); await tool('set_parameters', set(['chords', 'drift'], ['chords.type', 'ninth']), /OFF -> DRIFT/);
 await tool('play_chord', { notes: ['D3'], hold: true }, /The progression DRIFT runs from D3/); await tool('fm1_status', {}, /4 notes sounding[^]*Chords: DRIFT, 1 bar each/); await tool('undo', {}, /chords/); await tool('undo', {}, /voicing/);
 await tool('stop', {}, /Silent/); await tool('fm1_status', {}, /Silent/);
 await tool('play_chord', { chord: 'H7' }, /no chord/, no); await tool('play_chord', { notes: ['C3', 'D3', 'E3', 'F3', 'G3'] }, /four notes at most/, no); await tool('play_chord', {}, /no chord/, no);

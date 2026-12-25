@@ -169,12 +169,12 @@ float pl_echo_beats(uint32_t v, int right)
 
 /* ------------------------------------------------------- rhythm and pitch --- */
 float pl_free_rate(uint32_t v) { return 5.0f * fm_exp2f((float)v * (4.0f / 127.0f)); }
+static const uint8_t UNITS[9] = {48, 32, 24, 16, 12, 8, 6, 4, 3};         /* a step (P_DIV) in 48ths of a beat */
 float pl_rate(const scene_t *s, float bpm)
 {
-    static const float A_BEAT[9] = {1, 1.5f, 2, 3, 4, 6, 8, 12, 16};
     if (s->p[P_RHYTHM] == RHY_FREE)
         return pl_free_rate(s->p[P_RATE]);
-    return bpm * (1.0f / 60.0f) * A_BEAT[s->p[P_DIV] % 9u];
+    return bpm * (1.0f / 60.0f) * (48.0f / (float)UNITS[s->p[P_DIV] % 9u]);
 }
 int pl_euclid(uint32_t step, uint32_t steps, uint32_t hits, uint32_t rotate)     /* Bjorklund's spacing, by remainders */
 {
@@ -233,10 +233,11 @@ static int recently(const int16_t *r, uint32_t i)
             return 1;
     return 0;
 }
+float pl_reach(const pl_t *e) { return fm_minf(180.0f, (float)e->s.p[P_SCATTER] + fm_maxf(e->press, e->wheel) * (float)e->s.p[P_PRESS]); }
 static pick_t choose(pl_t *e, int16_t *last, int16_t *recent, uint8_t *nrec, uint32_t step)
 {
     const uint32_t mode = e->s.p[P_PICK], eng = e->s.p[P_ENGINES];
-    const float wide = fm_minf(180.0f, (float)e->s.p[P_SCATTER] + fm_maxf(e->press, e->wheel) * (float)e->s.p[P_PRESS]), r2 = wide * wide, per = 1.0f / (r2 + 1.0f);
+    const float wide = pl_reach(e), r2 = wide * wide, per = 1.0f / (r2 + 1.0f);
     float x = e->cx, y = e->cy, nd = 1e9f, best = 1e9f, sum = 0.0f;
     const micro_patch_t *L = *last >= 0 ? &e->c[*last] : 0;
     int32_t near = NONE, got = NONE;
@@ -451,9 +452,8 @@ static void gate_on(pl_t *e, note_t *n)                           /* from silenc
     n->tail = n->pend = 0;
 }
 static int alive(const note_t *n) { return n->gate || n->tail; }
-static void swells(pl_t *e, uint32_t k)                  /* one control step of every note's fade */
+static void swells(pl_t *e, uint32_t k, float a, float down)                /* one control step of every note's fade */
 {
-    const float a = pl_attack_s(e->s.p[P_ATTACK]), down = fm_expf(-6.9f * STEP_S / pl_release_s(e->s.p[P_RELEASE]));
     uint32_t i;
     for (i = 0; i < PL_NOTES; i++) {
         note_t *n = &e->n[i];
@@ -560,7 +560,6 @@ static void prog_on_off(pl_t *e)                         /* switched while notes
             release(e, q);
     }
 }
-static const uint8_t UNITS[9] = {48, 32, 24, 16, 12, 8, 6, 4, 3};         /* a step (P_DIV) in 48ths of a beat */
 static void prog_time(pl_t *e)                           /* is it time for the next chord */
 {
     static const uint8_t NEXT[7][4] = {{3, 4, 5, 1}, {4, 4, 3, 0}, {5, 3, 5, 0}, {0, 4, 1, 5}, {0, 0, 5, 3}, {3, 1, 4, 2}, {0, 0, 2, 5}};    /* DRIFT: where a chord likes to go */
@@ -834,6 +833,7 @@ void pl_begin(pl_t *e)
 {
     static const float OWN[PL_NOTES] = {1.0f, 0.87f, 1.13f, 0.94f};
     uint32_t i, k, n = 0;
+    float a, down;                                       /* ATTACK in seconds; RELEASE's fall in a control step */
     int steady;
     if (e->pending_set) {                                /* another scene: the notes play on, in its sound */
         const uint8_t was = e->s.p[P_RHYTHM];
@@ -912,12 +912,13 @@ void pl_begin(pl_t *e)
             e->v[i].hz *= ratio;
     }
     steady = e->s.p[P_PICK] == PICK_SMOOTH;
+    a = pl_attack_s(e->s.p[P_ATTACK]), down = fm_expf(-6.9f * STEP_S / pl_release_s(e->s.p[P_RELEASE]));
     for (k = 0; k < PL_STEPS; k++) {
         const float rate = pl_rate(&e->s, e->bpm);
         float accent;
         uint32_t at;
         move(e);
-        swells(e, k);
+        swells(e, k, a, down);
         for (i = 0; i < PL_NOTES; i++)
             if (e->n[i].pend && !e->v[i * 2u + (e->n[i].cur ^ 1u)].on) {
                 const pick_t p = {e->n[i].pend_i, e->n[i].pend_st};

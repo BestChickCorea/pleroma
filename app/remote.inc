@@ -18,6 +18,7 @@
  *   0A WAVES 19 bytes   -> the lit waves as they became (one must stay lit)
  *   0B WAVE w:2         -> w:2, 23 points + 64, its family's name
  *   0C MAP from:2       -> from:2, then x:2 y:2 engine, for each patch from there, as many as fit
+ *   0D WHY from:2       -> from:2, then for each control from there that does nothing now: i:2 "why" 0, as many as fit
  *   7F                  -> not understood: the cmd */
 #define PLR_PROTO 1u
 #define PLR_MAX 340u                     /* what the FM-1's USB ring takes without a wait */
@@ -104,7 +105,7 @@ static void plr_place(uint32_t i, uint32_t *page, uint32_t *knob)
 /* STATE: slot:2, flags, page, notes sounding, CPU %, octave + 64, the cursor now x:2 y:2, how many grains began since the
  * last STATE and their patches:2 (16 at most), the scene's name 0, the message's two lines (0 after each).
  * flags: 1 edited, 2 comparing (A), 4 the save page open, 8 playing by itself, 16 latch, 32 both cores, 64 something kept
- * and not yet written */
+ * and not yet written. Last, after them (from 0.5.1): how many notes sound or die away */
 static void plr_state(void)
 {
     static uint32_t seen;
@@ -130,6 +131,7 @@ static void plr_state(void)
     if (ui.msg_until)
         plr_s(ui.msg[1]);
     plr_1(0);
+    plr_1(pl_alive(&eng));
 }
 
 enum { PLR_LOAD = 1, PLR_SAVE, PLR_PRESS };
@@ -307,6 +309,15 @@ int app_sysex(const uint8_t *p, uint32_t n)
             plr_2(eng.c[i].x);
             plr_2(eng.c[i].y);
             plr_1(eng.c[i].engine);
+        }
+    } else if (cmd == 13u && n == 2u) {
+        plr_2(i);
+        for (; i < P_N; i++) {
+            const char *why = idle_why((int32_t)i);
+            if (why && plr_n + 3u + len_of(why) > PLR_MAX)
+                break;
+            if (why)
+                plr_2(i), plr_s(why), plr_1(0);
         }
     } else {
         plr_begin(0x3F);

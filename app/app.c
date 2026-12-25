@@ -237,19 +237,8 @@ static struct {
 } ui;
 
 static uint32_t len_of(const char *s) { uint32_t n = 0; while (s[n]) n++; return n; }     /* (the FM-1's C library is tiny) */
-static char *put(char *d, const char *s) { while (*s) *d++ = *s++; *d = 0; return d; }
-static char *put_n(char *d, int32_t v)
-{
-    char t[12];
-    uint32_t n = 0, u = (uint32_t)(v < 0 ? -v : v);
-    if (v < 0)
-        *d++ = '-';
-    do t[n++] = (char)('0' + u % 10u); while (u /= 10u);
-    while (n)
-        *d++ = t[--n];
-    *d = 0;
-    return d;
-}
+#define put pl_put                       /* (one copy: pl_scene.c) */
+#define put_n pl_num
 void app_say(const char *a, const char *b)
 {
     uint32_t i, k;
@@ -311,7 +300,7 @@ static const char *idle_why(int32_t id)
     case P_EACH: case P_CHORD: case P_VOICING: return !p[P_PROG] ? PRG : 0;
     case P_KEY: return p[P_PROG] ? "YOUR KEY IS HOME" : !p[P_SCALE] ? "NEEDS A SCALE" : 0;
     case P_ECHOTIME: return !p[P_ECHO] ? "NEEDS ECHO" : 0;
-    default: return id >= P_MINE && p[P_PROG] != PROG_MINE ? "NEEDS MINE" : 0;
+    default: return (id == P_MINE || (id >= P_MINE1 && id < P_N)) && p[P_PROG] != PROG_MINE ? "NEEDS PROGRESSION MINE" : 0;
     }
 }
 
@@ -351,6 +340,7 @@ void app_ui_init(void)
     static const int8_t FIRST[PL_NOTES] = {48, 55, 60, 63};       /* PLAY before any key: an open C minor */
     memcpy(ui.chord, FIRST, sizeof FIRST);
     ui.nchord = PL_NOTES;
+    strips_forget();
     ui.touched = NONE;
     ui.hits = eng.hits;
     theme_set(set.theme);
@@ -362,8 +352,11 @@ void app_ui_init(void)
 void app_input_only(void) { input(); }
 void app_frame(void)
 {
-    static uint32_t last;
+    static uint32_t last, was;
     const uint32_t now = plat_ms();
+    if (now - was > 120u)                /* away for a while: a screen of the platform's may lie over ours */
+        strips_forget();
+    was = now;
     input();
     zoom_tick(now);
     save_tick(now);

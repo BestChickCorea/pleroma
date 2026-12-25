@@ -28,7 +28,15 @@ command -v emcc >/dev/null 2>&1 || PATH="$PWD/tools/wasi:$PATH"
 web=1
 python3 base/tools/build.py app --web >build/web.log 2>&1 || { web=0; rm -f app/build/emu/app.wasm; }
 sh tests/run_tests.sh
-cp build/shots/screen-*.png docs/img/
+python3 - <<'P'
+import pathlib
+from PIL import Image
+for f in pathlib.Path("build/shots").glob("screen-*.png"):       # (the simulator writes them uncompressed: 173 KB each, not 3)
+    im = Image.open(f).convert("RGB")
+    if im.getcolors(256):                                         # (not one color lost: with more than 256 it stays as it is)
+        im = im.quantize(256, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE)
+    im.save(pathlib.Path("docs/img") / f.name, optimize=True)
+P
 # X.Y.Z or X.Y.Z-beta in app/app.h is a release with an identity of its own (FM-1_365XXYYZZ); with -dev, a development build
 VERSION=$(sed -n 's/^#define APP_VERSION "\(.*\)"/\1/p' app/app.h)
 case "$VERSION" in

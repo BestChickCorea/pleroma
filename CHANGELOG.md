@@ -2,6 +2,31 @@
 
 Changes to Pleroma, newest first. Each release's own notes are in [docs/release-notes.md](docs/release-notes.md).
 
+## 0.5.1-beta - 2026-12-25
+
+### Faster
+
+- **The screen sends only the strips that changed.** All of it went out some 20 times a second, 77 ms each time on a newer FM-1's
+  slower screen, and knobs and buttons waited meanwhile. Now nothing goes out while nothing moves, but for a refresh every two
+  seconds; over the panel tests, a tenth of what it was.
+
+### Fixed
+
+- The circle on the map widens with the mod wheel and MIDI pressure too, as the sound does.
+- The helper for Claude said "Silent" while notes let go were still dying away.
+
+### Changed
+
+- Why a control does nothing just now is said once, by the firmware, and asked over USB (`0D WHY`) by the page of controls and the
+  helper, which each had a list of their own. STATE ends with how many notes sound or die away. Both are additions.
+- One copy each of the text and note-name helpers, of a step's length and of the circle's size; a note's fade times are worked
+  out once a block, not four times. The sound is 0.5.0's bit for bit.
+- The guide's pictures are kept compressed: 0.1 MB, not 3. The engine's tests run beside the others.
+
+### Tests
+
+- At 494 moments of the panel tests the screen is the same, pixel for pixel, as when all of it is always sent.
+
 ## 0.5.0-beta - 2026-12-24
 
 ### Added

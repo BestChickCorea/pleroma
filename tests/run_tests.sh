@@ -4,7 +4,8 @@
 set -e
 cd "$(dirname "$0")/.."
 mkdir -p build/shots
-sh tests/engine/run.sh
+sh tests/engine/run.sh >build/engine.log 2>&1 &        # (the longest: beside the others)
+engine=$!
 python3 tests/libc_check.py
 # the generated files are what their generators make
 if python3 -c "import numpy" 2>/dev/null; then
@@ -36,3 +37,5 @@ else
     [ -z "$CI" ] || { echo "no node or no app.wasm: the emulator's test did not run"; exit 1; }
     echo "skipped: the emulator's test (it needs node and app/build/emu/app.wasm)"
 fi
+wait $engine || { cat build/engine.log; exit 1; }
+cat build/engine.log

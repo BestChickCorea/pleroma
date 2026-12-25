@@ -27,37 +27,22 @@ page = page.replace('href="Pleroma Emulator.html"', f'href="{emu}"').replace("{{
 
 def controls_table():
     """every control, from web/control/controls.json, which is the firmware's own"""
-    pages = ["HOME", "ENV", "LFO", "ARP", "ARP twice", "SEQ", "FX", "EDIT", "EDIT twice", "GLO", "ARP three times", "FX twice", "ENV twice", "ARP four times"]
     knob = ["", "KNOB 1", "KNOB 2", "KNOB 3", "KNOB 4", "ALGORITHM", "PRESETS"]
     rows = []
-    for c in json.loads((root / "web/control/controls.json").read_text())["controls"]:
+    snap = json.loads((root / "web/control/controls.json").read_text())
+    for c in snap["controls"]:
         where = f"line {c['knob']}, KNOB 1" if c["scope"] else knob[c["knob"]]
         words = "Which of the five kinds of sound the map plays." if c["key"] == "engines" else " ".join(c["help"].split("\n"))
-        rows.append(f"<tr><td><b>{html.escape(c['label'])}</b></td><td>{'any page' if c['knob'] > 4 and not c['scope'] else pages[c['page']]}</td><td>{where}</td><td>{html.escape(words)}</td></tr>")
+        rows.append(f"<tr><td><b>{html.escape(c['label'])}</b></td><td>{'any page' if c['knob'] > 4 and not c['scope'] else snap['pages'][c['page']][1]}</td><td>{where}</td><td>{html.escape(words)}</td></tr>")
     return "<table><tr><th>Control</th><th>Page</th><th>Knob</th><th>What it does</th></tr>\n" + "\n".join(rows) + "</table>"
 
 
 page = page.replace("{{CONTROLS}}", controls_table())
 
 
-def png_bytes(f):
-    """the screenshot, recompressed losslessly when Pillow is here (the simulator writes them uncompressed)"""
-    try:
-        import io
-        from PIL import Image
-        im = Image.open(f)
-        if len(im.convert("RGB").getcolors(256) or []) == 0:
-            return f.read_bytes()
-        b = io.BytesIO()
-        im.convert("RGB").quantize(colors=256, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE).save(b, "PNG", optimize=True)
-        return b.getvalue()
-    except Exception:
-        return f.read_bytes()
-
-
 def inline(m):
     f = src.parent / m.group(1)
-    return f'src="data:image/png;base64,{base64.b64encode(png_bytes(f)).decode()}"'
+    return f'src="data:image/png;base64,{base64.b64encode(f.read_bytes()).decode()}"'
 
 
 page, n = re.subn(r'src="(img/[^"]+\.png)"', inline, page)

@@ -147,24 +147,15 @@ async function change(what, sets, tell = true) {
 }
 /* which chord progression runs, 0 none (Pleroma before 0.3 has none) */
 const progression = () => (pl.byKey.has('chords.progression') ? pl.get('chords.progression') : 0);
-const isMine = () => progression() === pl.control('chords.progression').hi;
-/* what a control needs before it is heard */
-function idle(c) {
-  const r = pl.get('rhythm'), p = pl.get('pick'), g = progression(), need = {
-    'grain.rate': (r !== 0 && 'rhythm FREE') || (p === 3 && 'pick other than SMOOTH'), 'rhythm.tempo': !r && !g && !(pl.get('fx.echo') && pl.byKey.has('fx.echo_time') && pl.get('fx.echo_time')) && 'rhythm GRID or EUCLID, a chord progression, or an fx.echo_time other than TAPE', 'fx.echo_time': !pl.get('fx.echo') && 'fx.echo above 0', 'chords.each': !g && 'a chords.progression', 'chords.type': !g && 'a chords.progression', 'chords.voicing': !g && 'a chords.progression', 'notes.key': (g && 'chords.progression OFF: with one, the lowest key held is the key') || (!pl.get('notes.scale') && 'a notes.scale'), 'rhythm.step': !r && 'rhythm GRID or EUCLID', 'rhythm.swing': !r && 'rhythm GRID or EUCLID', 'euclid.accent': !r && 'rhythm GRID or EUCLID',
-    'euclid.steps': r !== 2 && 'rhythm EUCLID', 'euclid.hits': r !== 2 && 'rhythm EUCLID', 'euclid.rotate': r !== 2 && 'rhythm EUCLID', 'move.speed': !pl.get('move') && 'move ORBIT or WANDER', 'move.size': !pl.get('move') && 'move ORBIT or WANDER',
-    'loop.change': p !== 0 && 'pick LOOP', 'map.scatter': p === 3 && 'pick other than SMOOTH', 'grain.stretch': p === 3 && 'pick other than SMOOTH' }[c.key];
-  const own = /^chords\.(length|mine_)/.test(c.key) && (isMine() ? '' : 'chords.progression MINE');
-  if (own) return `${c.key} isn't heard now: it needs ${own}.`;
-  return need ? `${c.key} isn't heard now: it needs ${need}.` : '';
-}
+/* what does nothing just now, as the firmware has it (pl.why): a sentence, or '' */
+const idle = (why, c) => (why.has(c.key) ? `${c.key} isn't heard now: ${why.get(c.key).toLowerCase().replace(/^needs/, 'it needs').replace(/free|grid|euclid|loop|smooth|mine/g, w => w.toUpperCase())}.` : '');
 const place = (x, y) => `${x < 64 ? 'dark' : x < 108 ? 'fairly dark' : x < 148 ? 'neither dark nor bright' : x < 192 ? 'fairly bright' : 'bright'}, ${y < 64 ? 'calm' : y < 108 ? 'fairly calm' : y < 148 ? 'between calm and noisy' : y < 192 ? 'fairly noisy' : 'noisy'}`;
 const families = async () => { pl.pictures ??= (await pl.waves()).filter((_, w) => !(w & 7)).map(w => w.family); return pl.pictures; };
 const litSay = async () => { const f = await families(), on = f.map((n, i) => [n, pl.lit.slice(i * 8, i * 8 + 8).filter(Boolean).length]).filter(([, n]) => n); return on.length === 16 && on.every(([, n]) => n === 8) ? 'all 128' : on.map(([n, k]) => (k === 8 ? n : `${n} (${k} of 8)`)).join(', '); };
 const statusText = async () => {
   const st = await pl.state(), names = await pl.names(), g = async k => reads(pl.control(k));
   return [`Pleroma ${pl.version.toLowerCase()}${pl.link.level ? ' (the firmware in the emulator, not an FM-1)' : ''}. Scene ${names[st.slot]}${st.comparing ? ', and the SAVED version is playing for comparing: the person\'s own is kept' : st.edited ? ', changed and not saved' : ''}.`,
-    `${st.notes ? `${st.notes} note${st.notes > 1 ? 's' : ''} sounding${st.playing ? ', playing by itself' : st.latch ? ', latched' : ''}` : 'Silent: no note is held (play_chord starts it)'}. Cursor at ${pl.get('map.x')}, ${pl.get('map.y')} of 255: ${place(pl.get('map.x'), pl.get('map.y'))}${pl.get('move') ? `, moving by itself (${await g('move')}), now at ${st.x}, ${st.y}` : ''}.`,
+    `${st.notes ? `${st.notes} note${st.notes > 1 ? 's' : ''} sounding${st.playing ? ', playing by itself' : st.latch ? ', latched' : ''}` : st.alive ? `${st.alive} note${st.alive > 1 ? 's' : ''} let go and still dying away` : 'Silent: no note is held (play_chord starts it)'}. Cursor at ${pl.get('map.x')}, ${pl.get('map.y')} of 255: ${place(pl.get('map.x'), pl.get('map.y'))}${pl.get('move') ? `, moving by itself (${await g('move')}), now at ${st.x}, ${st.y}` : ''}.`,
     `Picking: ${await g('pick')}. Rhythm: ${await g('rhythm')}${pl.get('rhythm') ? ` at ${await g('rhythm.tempo')} BPM` : `, ${await g('grain.rate')}`}. Engines: ${await g('engines')}. Scale: ${pl.get('notes.scale') ? `${progression() ? '' : `${await g('notes.key')} `}${await g('notes.scale')}` : 'off'}.${progression() ? ` Chords: ${await g('chords.progression')}, ${(await g('chords.each')).toLowerCase()} each, in the key of the lowest note held.` : ''}`,
     `The FM-1 is ${st.cpu}% busy, on ${st.cores === 2 ? 'both cores' : 'one core'}. Its screen is on the ${PAGES[st.page]?.[0] ?? ''} page${st.saving ? ', with the save page open' : ''}.`,
     st.unwritten ? 'Something kept waits for silence before it is written: they shouldn\'t switch off yet.' : '', st.message ? `On its screen: ${st.message}` : ''].filter(Boolean).join('\n');
@@ -177,8 +168,8 @@ const TOOLS = [
   { name: 'fm1_status', title: 'What the FM-1 is doing', read: true, description: 'What Pleroma is doing now: the scene and whether it has unsaved changes, what sounds, where the cursor is, and how busy the FM-1 is.', props: {}, run: statusText },
   { name: 'describe_sound', title: 'The whole sound in words', read: true, description: 'Every control and its value now. What differs from the saved scene is marked. Read it before changing a sound.', props: {},
     async run() {
-      const sv = await pl.saved(), names = await pl.names(), st = await pl.state(), out = [];
-      for (const c of sceneControls()) out.push(`${c.key} = ${await reads(c)}${sv.values[c.i] !== pl.get(c) ? ` (saved: ${await reads(c, sv.values[c.i])})` : ''}${idle(c) ? ' (not heard now)' : ''}`);
+      const sv = await pl.saved(), names = await pl.names(), st = await pl.state(), why = await pl.why(), out = [];
+      for (const c of sceneControls()) out.push(`${c.key} = ${await reads(c)}${sv.values[c.i] !== pl.get(c) ? ` (saved: ${await reads(c, sv.values[c.i])})` : ''}${why.has(c.key) ? ' (not heard now)' : ''}`);
       return `${names[st.slot]}${st.comparing ? ', the saved version playing' : ''}\n${out.join('\n')}\nwavetables lit: ${await litSay()}${sv.lit.join() !== pl.lit.join() ? ' (changed)' : ''}`;
     } },
   { name: 'list_parameters', title: 'Controls, ranges and choices', read: true, description: 'The controls set_parameters takes: name, value now, range or choices, what it does, and where it is on the FM-1. Give "search" for some of them.', props: { search: { type: 'string' } },
@@ -200,8 +191,8 @@ const TOOLS = [
           sets.push([pl.control('chords.length'), own.length], ...own.map((d, n) => [pl.control(`chords.mine_${n + 1}`), +d]), [pl.control('chords.progression'), pl.control('chords.progression').hi]);
           continue;
         } const c = find(name), v = await valueOf(c, value); sets.push([c, v.value]); if (v.end) notes.push(`${c.key} goes no further.`); }
-      const said = await change(sets.map(([c]) => c.key).join(', '), sets);
-      return [...said, ...new Set([...notes, ...sets.map(([c]) => idle(c)).filter(Boolean)])].join('\n');
+      const said = await change(sets.map(([c]) => c.key).join(', '), sets), why = await pl.why();
+      return [...said, ...new Set([...notes, ...sets.map(([c]) => idle(why, c)).filter(Boolean)])].join('\n');
     } },
   { name: 'move_on_map', title: 'Move the cursor over the map', description: 'Moves the cursor: the biggest change of sound there is. "to_*" goes to a place, "by_*" moves from here (darker is dark_bright down). Give "seconds" to glide there while it plays.',
     props: { to_dark_bright: pos('0 dark to 255 bright'), to_calm_noisy: pos('0 calm to 255 noisy'), by_dark_bright: by('minus for darker, plus for brighter'), by_calm_noisy: by('minus for calmer, plus for noisier'), seconds: { type: 'number', minimum: 0, maximum: 30, description: 'how long the glide takes (default 1)' } },

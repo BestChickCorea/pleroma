@@ -76,6 +76,9 @@ void pl_param_text(const scene_t *s, uint32_t id, char *t);      /* how a value 
 void pl_scene_factory(uint32_t i, scene_t *s);
 void pl_scene_seal(scene_t *s);
 int pl_scene_valid(const scene_t *s);
+char *pl_put(char *d, const char *s);                     /* small text, for the app too: each returns its end */
+char *pl_num(char *d, int32_t v);
+extern const char *const PL_NOTE[12];                    /* C, C# .. B */
 void pl_scene_fill(scene_t *s);                          /* a valid one of an earlier firmware: what it lacked, silent about it */
 #define SCENE_V1_SIZE 64u                                 /* 0.2.1 and before: 30 parameters */
 #define SCENE_V2_SIZE 80u                                 /* 0.3.0: 35 */
@@ -216,6 +219,7 @@ int pl_quiet(const pl_t *e);                                      /* nothing sou
 float pl_free_rate(uint32_t v);                                    /* GRAIN RATE: 5 .. 80 a second */
 float pl_rate(const scene_t *s, float bpm);                       /* grains (or steps) a second */
 int pl_euclid(uint32_t step, uint32_t steps, uint32_t hits, uint32_t rotate);
+float pl_reach(const pl_t *e);                                    /* the circle's radius now: SCATTER, and what leans on it */
 uint32_t pl_quantize(const scene_t *s, uint32_t note);
 #ifdef PL_TOOLS
 void pl_render_patch(pl_t *e, const micro_patch_t *p, float hz, float len, float stretch, float *out, uint32_t n);

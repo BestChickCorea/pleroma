@@ -7,7 +7,7 @@
 
 export const PROTO = 1, WAVES = 128, PATCHES = 256;
 const HEAD = [0xF0, 0x7D, 0x50, 0x4C];
-const CMD = { hello: 1, describe: 2, dump: 3, set: 4, state: 5, act: 6, names: 7, text: 8, saved: 9, waves: 10, wave: 11, map: 12 };
+const CMD = { hello: 1, describe: 2, dump: 3, set: 4, state: 5, act: 6, names: 7, text: 8, saved: 9, waves: 10, wave: 11, map: 12, why: 13 };
 const ACT = { load: 1, save: 2, press: 3 };
 export const BUTTONS = ['FX', 'SEL', 'ENV', 'LFO', 'EDIT', 'GLO', 'HOME', 'SAVE', 'ARP', 'SEQ', 'PLAY', 'REC', 'OCT-', 'OCT+'];
 /* the FM-1's pages (PG_*), and the way to each */
@@ -90,7 +90,18 @@ export class Pleroma {
     const d = await this.ask(CMD.state), f = d[2], n = d[11], s = cstrs(d.slice(12 + n * 2));
     return { slot: num(d, 0), edited: !!(f & 1), comparing: !!(f & 2), saving: !!(f & 4), playing: !!(f & 8), latch: !!(f & 16), cores: f & 32 ? 2 : 1,
       unwritten: !!(f & 64), page: d[3], notes: d[4], cpu: d[5], octave: d[6] - 64, x: num(d, 7), y: num(d, 9), hits: Array.from({ length: n }, (_, k) => num(d, 12 + k * 2)),
+      alive: s.length > 4 ? 0 : s[3] ? s[3].charCodeAt(0) : num([0, d[4]], 0),       // (sounding or dying away; before 0.5.1 only the held ones)
       name: s[0], message: [s[1] || '', s[2] || ''].filter(Boolean).join(': ') };
+  }
+  /* what does nothing just now, and why, in the firmware's words: key -> "NEEDS EUCLID". Before 0.5.1 it couldn't say */
+  async why() {
+    const out = new Map();
+    for (let at = 0; ;) {
+      let d; try { d = await this.ask(CMD.why, two(at)); } catch (e) { if (this.lost) throw e; return out; }
+      const was = at;
+      for (let a = 2; a + 2 < d.length;) { const i = num(d, a), end = d.indexOf(0, a + 2); out.set(this.controls[i].key, str(d.slice(a + 2, end))); at = i + 1; a = end + 1; }
+      if (at === was) return out;
+    }
   }
   /* every slot's name: "F01 FIRST LIGHT" .. "U16 ..." */
   async names() {
