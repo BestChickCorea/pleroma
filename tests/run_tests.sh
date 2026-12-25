@@ -17,9 +17,13 @@ else
     echo "skipped: the generators (they need numpy)"
 fi
 python3 base/tools/build.py app --host >build/host.log 2>&1 || { grep -E 'error|build:' build/host.log; exit 1; }
-for t in basic quiet screens; do
-    out=$(app/build/host/pleroma_host "app/tests/$t.txt" build/shots 2>&1) || { echo "$out" | grep -v '^  ok'; exit 1; }
-    echo "simulator, $t: $(echo "$out" | grep -c '^  ok') checks passed"
+# the same scripts again with a clock that turns in the middle of a pass, as an FM-1's does (tests/timers/ticking_cc.py)
+REAL_CC="${CC:-cc}" CC="$PWD/tests/timers/ticking_cc.py" python3 base/tools/build.py app --host >build/host_ticking.log 2>&1 || { grep -E 'error|ticking_cc|build:' build/host_ticking.log; exit 1; }
+for clock in "" _ticking; do
+    for t in basic quiet screens timers; do
+        out=$("app/build/host/pleroma_host$clock" "app/tests/$t.txt" build/shots 2>&1) || { echo "simulator$clock, $t:"; echo "$out" | grep -v '^  ok'; exit 1; }
+        echo "simulator$clock, $t: $(echo "$out" | grep -c '^  ok') checks passed"
+    done
 done
 if command -v node >/dev/null 2>&1 && [ -f app/build/emu/app.wasm ]; then
     out=$(node tests/emu_smoke.mjs app/build/emu/app.wasm 2>&1) || { echo "$out"; exit 1; }

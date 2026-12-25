@@ -1,0 +1,627 @@
+# SEL + a button from the computer, SEL + a knob while the computer talks, and the timers a press starts. Run twice: in the
+# simulator as it is, and in one whose millisecond turns in the middle of every pass (tests/timers/ticking_cc.py), as an
+# FM-1's now and then does. The first never showed a slip here: its clock stands still during a pass. The second does: the
+# GLO taps and the screen reader's lines fail in it without ms_since and speak's own clock (app.c).
+# Pleroma's computer presses a button whole, SEL and all, in one message (remote.inc: 06 03 button sel): it holds nothing
+# down, so there is nothing that a "computer has gone" timer could let go of. It has no message that turns a knob.
+wait 700
+# SEL + ARP: the latch, not the rhythm page; ARP alone: the page, not the latch
+sysex F0 7D 50 4C 06 03 08 01 F7
+wait 33
+expect latch 1
+expect page 0
+sysex F0 7D 50 4C 06 03 08 01 F7
+wait 34
+expect latch 0
+expect page 0
+sysex F0 7D 50 4C 06 03 08 01 F7
+wait 35
+expect latch 1
+expect page 0
+sysex F0 7D 50 4C 06 03 08 01 F7
+wait 36
+expect latch 0
+expect page 0
+sysex F0 7D 50 4C 06 03 08 01 F7
+wait 37
+expect latch 1
+expect page 0
+sysex F0 7D 50 4C 06 03 08 01 F7
+wait 38
+expect latch 0
+expect page 0
+sysex F0 7D 50 4C 06 03 08 01 F7
+wait 39
+expect latch 1
+expect page 0
+sysex F0 7D 50 4C 06 03 08 01 F7
+wait 40
+expect latch 0
+expect page 0
+sysex F0 7D 50 4C 06 03 08 01 F7
+wait 41
+expect latch 1
+expect page 0
+sysex F0 7D 50 4C 06 03 08 01 F7
+wait 35
+expect latch 0
+sysex F0 7D 50 4C 06 03 08 00 F7
+wait 35
+expect page 3
+expect latch 0
+tap HOME
+wait 35
+# SEL + SELECT: the other bank, same place, at each moment of a frame, the computer asking for the state meanwhile
+press SEL
+sysex F0 7D 50 4C 05 F7
+wait 20
+sysex F0 7D 50 4C 05 F7
+turn SELECT 1
+sysex F0 7D 50 4C 05 F7
+wait 20
+sysex F0 7D 50 4C 05 F7
+release SEL
+wait 20
+expect slot 16
+press SEL
+sysex F0 7D 50 4C 05 F7
+wait 21
+sysex F0 7D 50 4C 05 F7
+turn SELECT -1
+sysex F0 7D 50 4C 05 F7
+wait 20
+sysex F0 7D 50 4C 05 F7
+release SEL
+wait 20
+expect slot 0
+press SEL
+sysex F0 7D 50 4C 05 F7
+wait 22
+sysex F0 7D 50 4C 05 F7
+turn SELECT 1
+sysex F0 7D 50 4C 05 F7
+wait 20
+sysex F0 7D 50 4C 05 F7
+release SEL
+wait 20
+expect slot 16
+press SEL
+sysex F0 7D 50 4C 05 F7
+wait 23
+sysex F0 7D 50 4C 05 F7
+turn SELECT -1
+sysex F0 7D 50 4C 05 F7
+wait 20
+sysex F0 7D 50 4C 05 F7
+release SEL
+wait 20
+expect slot 0
+press SEL
+sysex F0 7D 50 4C 05 F7
+wait 24
+sysex F0 7D 50 4C 05 F7
+turn SELECT 1
+sysex F0 7D 50 4C 05 F7
+wait 20
+sysex F0 7D 50 4C 05 F7
+release SEL
+wait 20
+expect slot 16
+press SEL
+sysex F0 7D 50 4C 05 F7
+wait 25
+sysex F0 7D 50 4C 05 F7
+turn SELECT -1
+sysex F0 7D 50 4C 05 F7
+wait 20
+sysex F0 7D 50 4C 05 F7
+release SEL
+wait 20
+expect slot 0
+press SEL
+sysex F0 7D 50 4C 05 F7
+wait 26
+sysex F0 7D 50 4C 05 F7
+turn SELECT 1
+sysex F0 7D 50 4C 05 F7
+wait 20
+sysex F0 7D 50 4C 05 F7
+release SEL
+wait 20
+expect slot 16
+press SEL
+sysex F0 7D 50 4C 05 F7
+wait 27
+sysex F0 7D 50 4C 05 F7
+turn SELECT -1
+sysex F0 7D 50 4C 05 F7
+wait 20
+sysex F0 7D 50 4C 05 F7
+release SEL
+wait 20
+expect slot 0
+press SEL
+sysex F0 7D 50 4C 05 F7
+wait 28
+sysex F0 7D 50 4C 05 F7
+turn SELECT 1
+sysex F0 7D 50 4C 05 F7
+wait 20
+sysex F0 7D 50 4C 05 F7
+release SEL
+wait 20
+expect slot 16
+press SEL
+sysex F0 7D 50 4C 05 F7
+wait 29
+sysex F0 7D 50 4C 05 F7
+turn SELECT -1
+sysex F0 7D 50 4C 05 F7
+wait 20
+sysex F0 7D 50 4C 05 F7
+release SEL
+wait 20
+expect slot 0
+press SEL
+sysex F0 7D 50 4C 05 F7
+wait 30
+sysex F0 7D 50 4C 05 F7
+turn SELECT 1
+sysex F0 7D 50 4C 05 F7
+wait 20
+sysex F0 7D 50 4C 05 F7
+release SEL
+wait 20
+expect slot 16
+press SEL
+sysex F0 7D 50 4C 05 F7
+wait 31
+sysex F0 7D 50 4C 05 F7
+turn SELECT -1
+sysex F0 7D 50 4C 05 F7
+wait 20
+sysex F0 7D 50 4C 05 F7
+release SEL
+wait 20
+expect slot 0
+press SEL
+sysex F0 7D 50 4C 05 F7
+wait 32
+sysex F0 7D 50 4C 05 F7
+turn SELECT 1
+sysex F0 7D 50 4C 05 F7
+wait 20
+sysex F0 7D 50 4C 05 F7
+release SEL
+wait 20
+expect slot 16
+press SEL
+sysex F0 7D 50 4C 05 F7
+wait 33
+sysex F0 7D 50 4C 05 F7
+turn SELECT -1
+sysex F0 7D 50 4C 05 F7
+wait 20
+sysex F0 7D 50 4C 05 F7
+release SEL
+wait 20
+expect slot 0
+press SEL
+sysex F0 7D 50 4C 05 F7
+wait 34
+sysex F0 7D 50 4C 05 F7
+turn SELECT 1
+sysex F0 7D 50 4C 05 F7
+wait 20
+sysex F0 7D 50 4C 05 F7
+release SEL
+wait 20
+expect slot 16
+press SEL
+sysex F0 7D 50 4C 05 F7
+wait 35
+sysex F0 7D 50 4C 05 F7
+turn SELECT -1
+sysex F0 7D 50 4C 05 F7
+wait 20
+sysex F0 7D 50 4C 05 F7
+release SEL
+wait 20
+expect slot 0
+press SEL
+sysex F0 7D 50 4C 05 F7
+wait 36
+sysex F0 7D 50 4C 05 F7
+turn SELECT 1
+sysex F0 7D 50 4C 05 F7
+wait 20
+sysex F0 7D 50 4C 05 F7
+release SEL
+wait 20
+expect slot 16
+press SEL
+turn SELECT -1
+release SEL
+wait 40
+expect slot 0
+# SEL + FX: compare, not the effects page. The edit is kept while the computer is quiet
+sysex F0 7D 50 4C 04 00 18 40 1E F7
+wait 40
+expect p_24 30
+expect edited 1
+sysex F0 7D 50 4C 06 03 00 01 F7
+wait 40
+expect compare 1
+expect page 0
+expect p_24 0
+wait 20000
+expect compare 1
+sysex F0 7D 50 4C 06 03 00 01 F7
+wait 40
+expect compare 0
+expect p_24 30
+expect edited 1
+# a tap of GLO is the settings, at each moment of a frame; held, the large print, and no settings
+press GLO
+wait 48
+expect zoom 0
+release GLO
+wait 34
+expect page 9
+press GLO
+wait 49
+expect zoom 0
+release GLO
+wait 34
+expect page 0
+press GLO
+wait 50
+expect zoom 0
+release GLO
+wait 34
+expect page 9
+press GLO
+wait 51
+expect zoom 0
+release GLO
+wait 34
+expect page 0
+press GLO
+wait 52
+expect zoom 0
+release GLO
+wait 34
+expect page 9
+press GLO
+wait 53
+expect zoom 0
+release GLO
+wait 34
+expect page 0
+press GLO
+wait 54
+expect zoom 0
+release GLO
+wait 34
+expect page 9
+press GLO
+wait 55
+expect zoom 0
+release GLO
+wait 34
+expect page 0
+press GLO
+wait 56
+expect zoom 0
+release GLO
+wait 34
+expect page 9
+press GLO
+wait 57
+expect zoom 0
+release GLO
+wait 34
+expect page 0
+press GLO
+wait 58
+expect zoom 0
+release GLO
+wait 34
+expect page 9
+press GLO
+wait 59
+expect zoom 0
+release GLO
+wait 34
+expect page 0
+press GLO
+wait 60
+expect zoom 0
+release GLO
+wait 34
+expect page 9
+press GLO
+wait 61
+expect zoom 0
+release GLO
+wait 34
+expect page 0
+press GLO
+wait 62
+expect zoom 0
+release GLO
+wait 34
+expect page 9
+press GLO
+wait 63
+expect zoom 0
+release GLO
+wait 34
+expect page 0
+press GLO
+wait 64
+expect zoom 0
+release GLO
+wait 34
+expect page 9
+tap HOME
+wait 40
+press GLO
+wait 340
+expect zoom 0
+wait 40
+expect zoom 1
+release GLO
+wait 34
+expect page 0
+press GLO
+wait 340
+expect zoom 0
+wait 41
+expect zoom 1
+release GLO
+wait 34
+expect page 0
+press GLO
+wait 340
+expect zoom 0
+wait 42
+expect zoom 1
+release GLO
+wait 34
+expect page 0
+press GLO
+wait 340
+expect zoom 0
+wait 43
+expect zoom 1
+release GLO
+wait 34
+expect page 0
+press GLO
+wait 340
+expect zoom 0
+wait 44
+expect zoom 1
+release GLO
+wait 34
+expect page 0
+press GLO
+wait 340
+expect zoom 0
+wait 45
+expect zoom 1
+release GLO
+wait 34
+expect page 0
+press GLO
+wait 340
+expect zoom 0
+wait 46
+expect zoom 1
+release GLO
+wait 34
+expect page 0
+press GLO
+wait 340
+expect zoom 0
+wait 47
+expect zoom 1
+release GLO
+wait 34
+expect page 0
+press GLO
+wait 340
+expect zoom 0
+wait 48
+expect zoom 1
+release GLO
+wait 34
+expect page 0
+press GLO
+wait 340
+expect zoom 0
+wait 49
+expect zoom 1
+release GLO
+wait 34
+expect page 0
+press GLO
+wait 340
+expect zoom 0
+wait 50
+expect zoom 1
+release GLO
+wait 34
+expect page 0
+press GLO
+wait 340
+expect zoom 0
+wait 51
+expect zoom 1
+release GLO
+wait 34
+expect page 0
+press GLO
+wait 340
+expect zoom 0
+wait 52
+expect zoom 1
+release GLO
+wait 34
+expect page 0
+press GLO
+wait 340
+expect zoom 0
+wait 53
+expect zoom 1
+release GLO
+wait 34
+expect page 0
+press GLO
+wait 340
+expect zoom 0
+wait 54
+expect zoom 1
+release GLO
+wait 34
+expect page 0
+press GLO
+wait 340
+expect zoom 0
+wait 55
+expect zoom 1
+release GLO
+wait 34
+expect page 0
+press GLO
+wait 340
+expect zoom 0
+wait 56
+expect zoom 1
+release GLO
+wait 34
+expect page 0
+# the screen reader hears a knob's value once it is still, not each one on the way, at each moment of a frame
+listen
+wait 2600
+said PLEROMA
+turn K4 1
+wait 50
+turn K4 1
+wait 200
+said_none
+wait 600
+said SCATTER 57
+turn K4 -1
+wait 50
+turn K4 -1
+wait 201
+said_none
+wait 600
+said SCATTER 55
+turn K4 1
+wait 50
+turn K4 1
+wait 202
+said_none
+wait 600
+said SCATTER 57
+turn K4 -1
+wait 50
+turn K4 -1
+wait 203
+said_none
+wait 600
+said SCATTER 55
+turn K4 1
+wait 50
+turn K4 1
+wait 204
+said_none
+wait 600
+said SCATTER 57
+turn K4 -1
+wait 50
+turn K4 -1
+wait 205
+said_none
+wait 600
+said SCATTER 55
+turn K4 1
+wait 50
+turn K4 1
+wait 206
+said_none
+wait 600
+said SCATTER 57
+turn K4 -1
+wait 50
+turn K4 -1
+wait 207
+said_none
+wait 600
+said SCATTER 55
+turn K4 1
+wait 50
+turn K4 1
+wait 208
+said_none
+wait 600
+said SCATTER 57
+turn K4 -1
+wait 50
+turn K4 -1
+wait 209
+said_none
+wait 600
+said SCATTER 55
+turn K4 1
+wait 50
+turn K4 1
+wait 210
+said_none
+wait 600
+said SCATTER 57
+turn K4 -1
+wait 50
+turn K4 -1
+wait 211
+said_none
+wait 600
+said SCATTER 55
+turn K4 1
+wait 50
+turn K4 1
+wait 212
+said_none
+wait 600
+said SCATTER 57
+turn K4 -1
+wait 50
+turn K4 -1
+wait 213
+said_none
+wait 600
+said SCATTER 55
+turn K4 1
+wait 50
+turn K4 1
+wait 214
+said_none
+wait 600
+said SCATTER 57
+turn K4 -1
+wait 50
+turn K4 -1
+wait 215
+said_none
+wait 600
+said SCATTER 55
+turn K4 1
+wait 50
+turn K4 1
+wait 216
+said_none
+wait 600
+said SCATTER 57
