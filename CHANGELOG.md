@@ -28,7 +28,7 @@ Changes to Pleroma, newest first. Each release's own notes are in [docs/release-
 ### Tests
 
 - At 494 moments of the panel tests the screen is the same, pixel for pixel, as when all of it is always sent.
-- In 1,200 random settings, a control called idle changes nothing, bit for bit; and every control is heard in some.
+- In 768 random settings, a control called idle changes nothing, bit for bit; and every control is heard in some.
 
 ## 0.5.0-beta - 2026-12-24
 

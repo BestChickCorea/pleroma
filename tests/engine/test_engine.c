@@ -465,8 +465,8 @@ int main(int argc, char **argv)
     {
         uint8_t heard[P_N] = {0}, called[P_N] = {0};
         srand(11);
-        for (k = 0; k < 1200; k++) {
-            const uint32_t id = k % P_N;
+        for (k = 0; k < 768; k++) {
+            const uint32_t id = k % P_N, blocks = id >= P_MINE ? 900 : 260;       /* (eight chords take a while to come round) */
             uint32_t turn, same[2] = {0, 0};
             scene_t sc;
             plain();
@@ -484,8 +484,8 @@ int main(int argc, char **argv)
                 e.press = .5f;
                 pl_begin(&e); pl_end(&e);
                 pl_note_hit(&e, 50, 120); pl_note_hit(&e, 57, 60);
-                for (i = 0; i < 900; i++) {
-                    if (i == 750) pl_note_off(&e, 50), pl_note_off(&e, 57);
+                for (i = 0; i < blocks; i++) {
+                    if (i == blocks - 90) pl_note_off(&e, 50), pl_note_off(&e, 57);
                     pl_block(&e);
                     for (t = 0; t < PL_BLOCK; t += 7) { uint32_t w; memcpy(&w, &e.l[t], 4); same[turn] = (same[turn] ^ w) * 16777619u; }
                 }

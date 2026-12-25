@@ -59,8 +59,8 @@ await pl.press('SAVE', true); check((await pl.state()).edited, 'a plain scene');
 /* what does nothing just now, and why: together with the setting that wakes it */
 await pl.load(0); let why = await pl.why();
 check(why.get('rhythm.swing') === 'NEEDS GRID OR EUCLID' && why.get('euclid.hits') === 'NEEDS EUCLID' && why.get('chords.mine_8') === 'NEEDS PROGRESSION MINE' && !why.has('map.x') && !why.has('settings.theme'), 'what is idle in F01');
-await pl.set([['rhythm', 2], ['chords.progression', 15], ['move', 1]]); why = await pl.why();
-check(why.size === 2 && why.get('grain.rate') === 'NEEDS FREE' && why.get('notes.key') === 'YOUR KEY IS HOME', `with all that on: ${[...why.keys()]}`);
+await pl.set([['rhythm', 2], ['chords.progression', 15], ['chords.length', 7], ['move', 1]]); why = await pl.why();
+check(why.size === 3 && why.get('chords.mine_8') === 'PAST THE LENGTH' && why.get('grain.rate') === 'NEEDS FREE' && why.get('notes.key') === 'YOUR KEY IS HOME', `with all that on: ${[...why.keys()]}`);
 await pl.load(0); await pl.set([['fade.release', 90]]); link.midi?.([0x90, 60, 100]); await pl.press('PLAY'); link.run(300); await pl.press('PLAY'); link.run(100); st = await pl.state();
 check(st.notes === 0 && st.alive === 4, `dying away is told (${st.notes}, ${st.alive})`); await pl.press('REC', true); link.run(200); check((await pl.state()).alive === 0, 'and silence');
 
