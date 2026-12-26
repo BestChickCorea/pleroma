@@ -70,6 +70,10 @@ target_link_libraries(Pleroma PRIVATE pleroma_engine juce::juce_audio_utils juce
 
 if(PLEROMA_TESTS)
   juce_add_console_app(pleroma_plugin_test PRODUCT_NAME "pleroma_plugin_test")
-  target_sources(pleroma_plugin_test PRIVATE ${ROOT}/tests/plugin/plugin_test.cpp)
-  target_link_libraries(pleroma_plugin_test PRIVATE Pleroma pleroma_engine juce::juce_audio_utils)
+  # (the two sources again, not the plugin's library: that has JUCE inside, and Windows won't have it twice)
+  target_sources(pleroma_plugin_test PRIVATE ${ROOT}/tests/plugin/plugin_test.cpp Processor.cpp Editor.cpp)
+  target_include_directories(pleroma_plugin_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${ROOT}/app)
+  target_compile_definitions(pleroma_plugin_test PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 PLEROMA_VERSION_TEXT="${PLEROMA_VERSION_TEXT}")
+  target_link_libraries(pleroma_plugin_test PRIVATE pleroma_engine juce::juce_audio_utils juce::juce_audio_processors
+    juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
 endif()
