@@ -3,20 +3,7 @@
  * from it to the text, and accents that belong together. PHTHALO is this firmware's own, on phthalo green. The greys here
  * are lightened where a scheme's own would be too faint for print this small: what each must keep to is checked by the
  * simulator (app_expect "colors_too_close"). Part of app.c, before screen.inc. */
-typedef struct {
-    const char *name;
-    uint32_t bg, line, dim, gray, fg, hi;            /* the ground; cards; marks; labels; text; the accent */
-    uint32_t eng[PL_ENGINES];                        /* the five engines, by hue; their marks differ in shape too */
-} theme_t;
-static const theme_t THEMES[] = {
-    {"PHTHALO", 0x0C2A1D, 0x17402D, 0x4A8063, 0xA5CDB5, 0xF2FBF4, 0x7EE8A0, {0xFF9E80, 0xFFE07A, 0x8DF0A8, 0xE8F4EC, 0xF2A8E8}},
-    {"GRUVBOX", 0x282828, 0x3C3836, 0x7C6F64, 0xC8B89A, 0xFBF1C7, 0xFABD2F, {0xFE8019, 0xFABD2F, 0xB8BB26, 0xEBDBB2, 0xE3A0B2}},
-    {"NORD", 0x2E3440, 0x3B4252, 0x6C7A96, 0xC3CCDB, 0xECEFF4, 0x88C0D0, {0xE09A80, 0xEBCB8B, 0xA3BE8C, 0xE5E9F0, 0xCFA6C8}},
-    {"OCEAN", 0x2B303B, 0x343D46, 0x6C7889, 0xB8BFCA, 0xEFF1F5, 0x96C5C2, {0xE0957A, 0xEBCB8B, 0xA3BE8C, 0xDFE1E8, 0xC9A3C4}},
-    {"SOLARIZED", 0x002B36, 0x073642, 0x4F7079, 0xA9B7B7, 0xFDF6E3, 0x2AC3B5, {0xF08050, 0xD9A81E, 0x9FB51A, 0xEEE8D5, 0xF07CB4}},
-    {"TOMORROW", 0x1D1F21, 0x2F3236, 0x6E7276, 0xB9BBB8, 0xFFFFFF, 0x81C0E0, {0xDE935F, 0xF0C674, 0xB5BD68, 0xE0E0E0, 0xC9A8D4}},
-    {"HIGH DARK", 0x000000, 0x303030, 0x8A8A8A, 0xE6E6E6, 0xFFFFFF, 0x6BFF9E, {0xFF9A6B, 0xFFE600, 0x6BFF9E, 0xFFFFFF, 0xFF9CF0}},
-    {"PAPER", 0xF6F5EC, 0xDDE3D6, 0x7E9486, 0x3D5647, 0x0C2A1D, 0x0B6B43, {0xA83C10, 0x7A5600, 0x1D6B2A, 0x2A3A33, 0x9A2084}}};
+#include "theme_data.h"
 #define NTHEMES (sizeof THEMES / sizeof THEMES[0])
 static uint16_t th_bg, th_fg, th_eng[PL_ENGINES];
 #undef C_BLACK

@@ -575,7 +575,7 @@ static void prog_time(pl_t *e)                           /* is it time for the n
 }
 
 /* a MIDI clock leads: it keeps its own time. (None since the start: ck_last 0 is no clock) */
-static int clocked(const pl_t *e) { return e->ck_n && e->frames - e->ck_last <= (uint32_t)PL_SR; }
+static int clocked(const pl_t *e) { return e->host_run || (e->ck_n && e->frames - e->ck_last <= (uint32_t)PL_SR); }
 
 static void plain_on(pl_t *e, uint32_t note)
 {
@@ -771,6 +771,47 @@ static int tick(pl_t *e, float *clk, uint32_t *step, float rate, uint32_t *at)
     *step = (*step + 1u) % 720720u;                      /* (every length from 1 to 16 fits in it) */
     return 1;
 }
+#ifdef PL_HOST
+void pl_host(pl_t *e, float bpm, int run) { e->host_bpm = bpm; e->host_run = (uint8_t)(run && bpm > 0.0f); }
+/* the steps of GRID and EUCLID laid on the song's beats. Where it runs on as it did, a clock is only eased the last bit of the
+ * way: no step comes twice, none is missed. After a jump it is set, and a step the jump landed just past (less than a block) still
+ * comes: a loop's first beat falls inside a block, not on its edge */
+static void host_step(const pl_t *e, float *clk, uint32_t *step, double at, double block)
+{
+    double have = (double)*step - 1.0 + (double)*clk, off;
+    const double whole = 720720.0;
+    if (at < 0.0) {                                      /* just before the song's start: its first step is next */
+        *step = 0;
+        *clk = (float)(1.0 + at);
+        return;
+    }
+    at -= whole * (double)(int64_t)(at * (1.0 / whole));
+    off = at - have;
+    if (off > whole * 0.5) off -= whole;
+    if (off < -whole * 0.5) off += whole;
+    if (off < 0.05 && off > -0.05) {
+        *clk += (float)off;
+        return;
+    }
+    {
+        const uint32_t i = (uint32_t)at;
+        const double in = at - (double)i, late = i & 1u ? (double)e->s.p[P_SWING] * 0.005 : 0.0;
+        const int due = in <= late + block;                      /* this step itself is still to come (or falls just here) */
+        *step = (i + (due ? 0u : 1u)) % 720720u;
+        *clk = (float)(due ? 1.0 + in : in);
+    }
+}
+void pl_host_at(pl_t *e, double beats)
+{
+    const double block = (double)pl_rate(&e->s, e->host_bpm) * (double)PL_BLOCK / (double)PL_SR, at = beats * 48.0 / (double)UNITS[e->s.p[P_DIV] % 9u];
+    uint32_t i;
+    if (!e->host_run || e->s.p[P_RHYTHM] == RHY_FREE || at <= -1.0)
+        return;
+    host_step(e, &e->clk, &e->step, at, block);
+    for (i = 0; i < PL_NOTES; i++)
+        host_step(e, &e->n[i].clk, &e->n[i].step, at, block);
+}
+#endif
 static int sounds(const pl_t *e, uint32_t at, uint32_t turned, float *accent)
 {
     const uint8_t *p = e->s.p;
@@ -893,7 +934,9 @@ void pl_begin(pl_t *e)
         prog_on_off(e);
     else if (e->prog && e->nsrc && pl_gated(e))
         chord_set(e);                                    /* (a knob may have turned: the chord, the voicing, the scale) */
-    if (!clocked(e))
+    if (e->host_bpm > 0.0f)
+        e->bpm = e->host_bpm;
+    else if (!clocked(e))
         e->bpm = (float)e->s.p[P_TEMPO];
     while (e->q_r != e->q_w) {
         const uint32_t at = e->q_r % sizeof e->q_note;
@@ -1283,7 +1326,7 @@ static float echo_to(const pl_t *e, int right)
 static void echo_time(pl_t *e)
 {
     float l, r;
-    if (!clocked(e) || fm_fabsf(e->bpm - e->eb) > 0.012f * e->eb)
+    if (!clocked(e) || e->host_bpm > 0.0f || fm_fabsf(e->bpm - e->eb) > 0.012f * e->eb)
         e->eb = e->bpm;
     l = echo_to(e, 0) - e->et_l, r = echo_to(e, 1) - e->et_r;
     e->et_l += fm_fabsf(l) < 0.05f ? l : l * 0.03f;      /* some 100 ms */

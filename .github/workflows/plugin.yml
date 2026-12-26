@@ -1,0 +1,101 @@
+# SPDX-License-Identifier: MPL-2.0
+# The plugin, for macOS (VST3, Audio Unit, app) and Windows (VST3, app): built from source, its own tests run on both, then
+# pluginval on both and Apple's auval. The files are kept with the run; a release (release.yml) calls this and takes them.
+name: Plugin
+
+on:
+  push:
+    branches: [main, plugin]
+    paths: ['plugin/**', 'app/dsp/**', 'app/theme_data.h', 'app/app.h', 'tests/plugin/**', '.github/workflows/plugin.yml']
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  PLUGINVAL: https://github.com/Tracktion/pluginval/releases/download/v1.0.4/pluginval_
+
+jobs:
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+        with:
+          submodules: true               # fm1-base: the engine's fastmath.h
+          persist-credentials: false
+      - name: Build
+        run: |
+          set -euo pipefail
+          cmake -S plugin -B build/plugin -DCMAKE_BUILD_TYPE=Release -DPLEROMA_INSTALL=OFF
+          cmake --build build/plugin --config Release --parallel 4 2>&1 | grep -vE "^\[|^Scanning|^Consolidate" | tail -60
+      - name: Its own tests
+        run: '"$(find build/plugin -name pleroma_plugin_test -type f -perm +111 | head -1)" shots'
+      - name: Package
+        run: plugin/dist/macos.sh
+      - name: Installed from the package, as a person would
+        run: |
+          set -euo pipefail
+          sudo installer -pkg build/out/Pleroma-*-macOS.pkg -target /
+          ls -d /Library/Audio/Plug-Ins/Components/Pleroma.component /Library/Audio/Plug-Ins/VST3/Pleroma.vst3 /Applications/Pleroma.app
+          for b in /Library/Audio/Plug-Ins/Components/Pleroma.component /Library/Audio/Plug-Ins/VST3/Pleroma.vst3 /Applications/Pleroma.app; do
+            codesign --verify --deep --strict "$b"
+            [ "$(lipo -archs "$b/Contents/MacOS/Pleroma" | tr ' ' '\n' | sort | xargs)" = "arm64 x86_64" ]
+          done
+      - name: Apple's auval
+        run: |
+          set -euo pipefail
+          killall -9 AudioComponentRegistrar || true
+          sleep 3
+          auval -v aumu Plrm Bchc | tee auval.txt | tail -25
+          grep -q "AU VALIDATION SUCCEEDED" auval.txt
+      - name: pluginval, both formats
+        run: |
+          set -euo pipefail
+          curl -sSfL "${PLUGINVAL}macOS.zip" -o pv.zip && unzip -q pv.zip
+          for p in /Library/Audio/Plug-Ins/VST3/Pleroma.vst3 /Library/Audio/Plug-Ins/Components/Pleroma.component; do
+            pluginval.app/Contents/MacOS/pluginval --strictness-level 10 --timeout-ms 300000 --validate "$p" > pv.txt 2>&1 || { tail -60 pv.txt; exit 1; }
+            tail -2 pv.txt
+          done
+      - uses: actions/upload-artifact@v4
+        with: { name: plugin-macos, path: build/out/* }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: plugin-pictures, path: shots/ }
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run: { shell: bash }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+        with:
+          submodules: true
+          persist-credentials: false
+      - name: Build
+        run: |
+          set -euo pipefail
+          cmake -S plugin -B build/plugin -A x64 -T ClangCL        # (the engine is GCC's and Clang's C)
+          cmake --build build/plugin --config Release --parallel 4 -- -verbosity:minimal 2>&1 | grep -vE "warning" | tail -60
+      - name: Its own tests
+        run: '"$(find build/plugin -name pleroma_plugin_test.exe | head -1)" shots'
+      - name: pluginval
+        run: |
+          set -euo pipefail
+          curl -sSfL "${PLUGINVAL}Windows.zip" -o pv.zip && unzip -q pv.zip
+          ./pluginval.exe --strictness-level 10 --timeout-ms 300000 --validate "$(find build/plugin -name Pleroma.vst3 -type d | head -1)" > pv.txt 2>&1 || { tail -60 pv.txt; exit 1; }
+          tail -2 pv.txt
+      - name: Package
+        run: |
+          set -euo pipefail
+          v=$(sed -n 's/^#define APP_VERSION "\(.*\)"/\1/p' app/app.h)
+          a=build/plugin/Pleroma_artefacts/Release; d="Pleroma $v"
+          mkdir -p "$d" build/out
+          cp -R "$a/VST3/Pleroma.vst3" "$a/Standalone/Pleroma.exe" "$d/"
+          cp plugin/dist/README.txt "$d/Read me.txt"; cp LICENSE "$d/LICENSE.txt"
+          ! grep -l "VCRUNTIME140" "$d/Pleroma.exe"            # (it must run on a PC with nothing else installed)
+          7z a -bso0 "build/out/Pleroma-$v-Windows.zip" "$d"
+      - uses: actions/upload-artifact@v4
+        with: { name: plugin-windows, path: build/out/* }

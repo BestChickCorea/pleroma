@@ -26,11 +26,7 @@
 #define PLR_LIT 19u
 
 static const char *const PLR_KEY[PLR_N] = {
-    "map.x", "map.y", "grain.rate", "map.scatter", "pick", "move", "move.speed", "move.size", "grain.stretch", "loop.change",
-    "grain.clocks", "map.pressure", "rhythm", "rhythm.tempo", "rhythm.step", "rhythm.swing", "euclid.steps", "euclid.hits",
-    "euclid.rotate", "euclid.accent", "notes.key", "notes.scale", "notes.spread", "notes.transpose", "fx.drive", "fx.crush",
-    "fx.echo", "fx.space", "engines", "level", "chords.progression", "chords.each", "chords.type", "chords.voicing", "fx.compress", "fade.attack", "fade.release", "fx.echo_time", "notes.velocity",
-    "chords.length", "chords.mine_1", "chords.mine_2", "chords.mine_3", "chords.mine_4", "chords.mine_5", "chords.mine_6", "chords.mine_7", "chords.mine_8",
+#include "dsp/pl_keys.h"
     "settings.theme", "settings.large_print", "settings.low_motion",
     "settings.midi_channel", "settings.tune", "settings.screen_speed"};
 

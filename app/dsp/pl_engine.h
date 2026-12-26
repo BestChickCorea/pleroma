@@ -176,6 +176,8 @@ typedef struct {
     float cx, cy, an, wx, wy, tx, ty;    /* where the cursor is; orbit's angle; wander's place and where it is going */
     float bpm;                           /* TEMPO, or the MIDI clock's */
     uint32_t ck_n, ck_at, ck_last;       /* MIDI clock: ticks, and frames */
+    float host_bpm;                      /* a DAW's tempo (the plugin). 0: none, as on the FM-1 */
+    uint8_t host_run;                    /* and its song runs: the steps lie on its beats (pl_host_at) */
     uint32_t frames;
     float sm_idx, sm_fb, sm_fold, sm_cut, sm_gain, sm_ratio;
     /* effects */
@@ -210,6 +212,10 @@ void pl_note_off(pl_t *e, uint32_t note);
 void pl_all_off(pl_t *e);                                         /* every note let go: they may take RELEASE's time */
 void pl_all_cut(pl_t *e);                                         /* and here not */
 void pl_midi_clock(pl_t *e, uint32_t status);                     /* F8, FA, FB, FC */
+#ifdef PL_HOST                           /* the plugin only: doubles, which the FM-1 has not */
+void pl_host(pl_t *e, float bpm, int run);                        /* the plugin, before each block: 0, 0 for no host */
+void pl_host_at(pl_t *e, double beats);                           /* where the song is as this block begins */
+#endif
 void pl_begin(pl_t *e);
 void pl_voices(pl_t *e, uint32_t core);
 void pl_end(pl_t *e);                                             /* the block is in e->l, e->r, within +-1 */
