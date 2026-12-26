@@ -182,6 +182,9 @@ typedef struct {
     float hx, hy, hn, e_l, e_r, lo1, lo2;
     float rl[4], ox, oy, dx, dy, m_lvl;
     float c_env, c_gain, lim, need;      /* the compressor's level and gain; the limiter's gain, and what the frames in ll, lr need */
+    volatile uint8_t hush;               /* the main loop: hold the sound down, a save is to be written */
+    volatile uint32_t hushed;            /* and since how many frames it is wholly down */
+    float hg;                            /* 1: up */
     float ll[PL_STEP], lr[PL_STEP];      /* the limiter hears 0.7 ms ahead */
     uint32_t e_w, ri[4];
     float et_l, et_r, eb;                /* the echo's times as they are (they glide), and the tempo they were set by */

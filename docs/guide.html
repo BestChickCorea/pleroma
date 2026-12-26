@@ -98,7 +98,7 @@ footer { margin-top: 48px; color: var(--dim); font-size: 14px; border-top: 1px s
 
 <h2 id="scenes">Scenes and saving</h2>
 <p>F01 to F16 are built in, U01 to U16 are yours. <b>SEL</b> held while you turn SELECT jumps between the two. <b>SEL + FX</b> compares your edit with the scene as saved. <b>SEL + SAVE</b> starts again from a plain scene, and writes nothing.</p>
-<figure><img src="img/screen-save.png" alt="The save page: a place, and a name spelled out in boxes" width="240" height="240"><figcaption>Press <b>SAVE</b>, choose a place with SELECT, name it with KNOB 1 and KNOB 2, and press <b>SAVE</b> again. It plays from memory at once. The lasting copy is written when the sound stops, because writing makes the FM-1 pause. <b>Wait for SAVED before you switch off.</b></figcaption></figure>
+<figure><img src="img/screen-save.png" alt="The save page: a place, and a name spelled out in boxes" width="240" height="240"><figcaption>Press <b>SAVE</b>, choose a place with SELECT, name it with KNOB 1 and KNOB 2, and press <b>SAVE</b> again. It plays from memory at once. The lasting copy is written right after. If something is playing, the sound dips for a moment while it is. Switch off only when it says <b>SAVED</b>.</figcaption></figure>
 <p>The scenes: First Light, Mosaic Groove, Glass Rain, Choir Swarm, Broken Radio, Bowed Metal, 13 Moons, Kalimba Clock, Deep Current, Paper Birds, Telegraph, Slow Breath, Smooth Orbit, Buzz Garden, Tin Parade, Fullness.</p>
 
 <h2 id="panel">The panel</h2>
@@ -149,7 +149,7 @@ footer { margin-top: 48px; color: var(--dim); font-size: 14px; border-top: 1px s
 <div class="t"><table><tr><th>You see</th><th>Do this</th></tr>
 <tr><td>Noise or wrong colors on the screen</td><td>GLO, SCREEN SPEED, SAFE</td></tr>
 <tr><td>Notes drop out when it is busy</td><td>It is shedding notes to keep time; four come back after a rest. Fewer keys, or SPACE and ECHO lower</td></tr>
-<tr><td>It says KEPT and never SAVED</td><td>Something still sounds. SEL + REC, then wait a moment</td></tr>
+<tr><td>It says KEPT and never SAVED</td><td>The write failed and waits for silence to try again. SEL + REC, then wait a moment</td></tr>
 <tr><td>It starts, but no installer finds it</td><td>Switch it on with REC held: that opens its update mode</td></tr>
 <tr><td>It does not start</td><td>Let it fail twice. The third time it starts in a safe mode an installer can reach</td></tr>
 <tr><td>Nothing at all on USB</td><td><a href="https://github.com/jvitkauskas/m-unbricker">M-Unbricker</a>, with a second FM-1</td></tr></table></div>

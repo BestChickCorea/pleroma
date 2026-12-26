@@ -80,6 +80,6 @@ Last comes fx.compress, which evens out loud and quiet: 30 to 50% is gentle, ove
   trouble: `- Silent: no note is held and PLAY is off (play_chord), MASTER is down, or level is 0.
 - fm1_status says some notes were left out, or notes drop: it is too busy. Lower grain.rate, fx.space, or play fewer notes.
 - A control does nothing: it depends on another. grain.rate needs rhythm FREE; tempo, step and swing need GRID or EUCLID (tempo also times a chord progression and a synced echo); chords.* need a progression; euclid.* needs EUCLID; loop.change needs pick LOOP; move.speed and move.size need move.
-- "Kept, not written yet": a save waits for silence, so stop the sound and wait before switching off.
+- "Kept, not written yet": settings changed on the FM-1 wait for silence, and so does a save that failed. Stop the sound and wait before switching off. (Before 0.5.2 every save waited for silence.)
 - The FM-1 isn't found: it must run Pleroma 0.2 or later. On Windows only one program can use its MIDI port: close the installer page.`,
 };

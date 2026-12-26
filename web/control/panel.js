@@ -15,9 +15,9 @@ const root = document.getElementById('plc');
 const EMU = window.pleromaEmu ?? null;                         // { power(), send(bytes) }, and hear, alive set here
 const T = EMU ? {
   connect: 'Turn on', off: 'It is off.', wait: 'Starting…', on: 'On', where: 'in this browser',
-  saved: 'Saved. You can close this page.', kept: 'Kept. It is written once the sound stops: press Stop, and don’t close this page before it says Saved.' } : {
+  saved: 'Saved. You can close this page.', kept: 'Kept, and being written: the sound may dip for a moment. Don’t close this page before it says Saved.' } : {
   connect: 'Connect', off: 'Not connected.', wait: 'Looking for the FM-1…', on: 'Connected', where: 'on the FM-1',
-  saved: 'Saved. You can switch off.', kept: 'Kept. The FM-1 writes it once the sound stops: press Stop, and don’t switch off before it says Saved.' };
+  saved: 'Saved. You can switch off.', kept: 'Kept, and being written: the sound may dip for a moment. Don’t switch off before it says Saved.' };
 const STOPPED = 'The emulator stopped. Reload the page.';
 const KNOB = ['', 'KNOB 1', 'KNOB 2', 'KNOB 3', 'KNOB 4', 'ALGORITHM', 'PRESETS'];
 const LONG = { 'map.x': 'Dark to bright', 'map.y': 'Calm to noisy', pick: 'How grains are picked', move: 'The cursor by itself', 'loop.change': 'Loop change', 'map.pressure': 'Key pressure',

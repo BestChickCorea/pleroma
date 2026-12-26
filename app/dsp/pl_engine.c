@@ -117,6 +117,7 @@ void pl_init(pl_t *e, pl_mem_t *m)
     e->cap = PL_NOTES;
     e->press = e->tune = 0.0f;
     e->eb = 120.0f, e->et_l = 0.31f * PL_SR, e->et_r = 0.43f * PL_SR;
+    e->hg = 1.0f;
     e->c_gain = e->lim = e->need = e->squeeze = e->held_back = 1.0f;
     e->sm_ratio = 1.0f, e->sm_cut = 3000.0f;
     pl_scene_factory(0, &e->s);
@@ -1335,6 +1336,14 @@ void pl_end(pl_t *e)
         else if (e->fx_idle < 255u)                      /* 0.74 s with nothing in or out: the effects rest */
             e->fx_idle++;
     }
+    if (e->hush || e->hg < 1.0f) {                       /* down and up again in 8 ms. All goes on underneath, and pl_quiet hears it */
+        const float d = e->hush ? -1.0f / 353.0f : 1.0f / 353.0f;
+        for (i = 0; i < PL_BLOCK; i++) {
+            e->hg = fm_clampf(e->hg + d, 0.0f, 1.0f);
+            e->l[i] *= e->hg, e->r[i] *= e->hg;
+        }
+    }
+    e->hushed = e->hg > 0.0f ? 0u : e->hushed + PL_BLOCK;
 }
 void pl_block(pl_t *e)
 {

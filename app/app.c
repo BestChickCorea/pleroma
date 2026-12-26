@@ -144,18 +144,59 @@ static uint32_t ms_since(uint32_t now, uint32_t t)
     return d > 0 ? (uint32_t)d : 0u;
 }
 
-/* ---- the saver ---- (FM 101's) A flash write stops the whole chip for a moment: a click, and a flash of the lights. So
- * nothing here writes when it is asked to. It is marked, and written when no key is held, nothing sounds (pl_quiet) and
- * the panel has been still, with the lights put out first. What was saved already plays from memory. */
+/* ---- the saver ---- A flash write stops the whole chip for a moment: a click, and a flash of the lights. So nothing here
+ * writes when it is asked to. It is marked, and written when no key is held, nothing sounds (pl_quiet) and the panel has
+ * been still, with the lights put out first. What was saved already plays from memory.
+ * A scene the player saves while something sounds doesn't wait for a silence that may never come: the sound is held down
+ * (eng.hush), all that waits is written in that one pause, and it comes up again. Nothing else makes such a pause. */
 #define SAVE_STILL 700u
 #define SAVE_DARK 12u
-static struct { uint8_t want, held, tell; uint32_t dark_at, touched, retry, done; } sv;
+#define SAVE_SOON 150u                   /* after the press: the finger is off SAVE */
+#define SAVE_HUSH ((uint32_t)(0.06f * PL_SR))                /* held down so long, it has been heard down, and the lights are out */
+static struct { uint8_t want, held, tell, loud; uint32_t dark_at, touched, retry, done, asked; } sv;     /* loud: it may hold the sound down */
 static void save_ask(uint32_t obj) { sv.want |= (uint8_t)(1u << obj); }
-static void save_touch(void) { sv.touched = plat_ms(); sv.dark_at = 0; }
+static void save_touch(void) { sv.touched = plat_ms(); if (!eng.hush) sv.dark_at = 0; }
+static int save_write(uint32_t obj, uint32_t now)
+{
+    if (obj == OBJ_SCENES ? plat_store_save(obj, user, sizeof user) : plat_store_save(obj, &set, sizeof set)) {
+        sv.retry = (now + 5000u) | 1u;
+        sv.loud = 0;                     /* (the next try waits for silence: no pause every five seconds) */
+        app_say("NOT SAVED YET", "TRYING AGAIN SOON");
+        return 0;
+    }
+    sv.retry = 0;
+    sv.want &= (uint8_t)~(1u << obj);
+    sv.done++;
+    if (obj == OBJ_SCENES && sv.tell) {
+        sv.tell = sv.loud = 0;
+        app_say("SAVED", "SAFE TO SWITCH OFF");
+    }
+    return 1;
+}
+static int save_loud(uint32_t now)       /* 1: it is at it, the quiet way waits */
+{
+    if (eng.hush) {
+        if (sv.held || ms_since(now, sv.dark_at) > 500u)     /* (a backup began, or no audio runs) */
+            sv.loud = 0;
+        else if (eng.hushed < SAVE_HUSH)
+            return 1;
+        else if (save_write(OBJ_SCENES, now) && sv.want >> OBJ_SETTINGS & 1u)
+            (void)save_write(OBJ_SETTINGS, now);
+        eng.hush = 0;
+        sv.dark_at = 0;
+        return 1;
+    }
+    if (!sv.loud || !(sv.want >> OBJ_SCENES & 1u) || sv.held || plat_buttons() || pl_quiet(&eng) || ms_since(now, sv.asked) < SAVE_SOON)
+        return 0;
+    sv.dark_at = now | 1u;
+    plat_lights(0, 0, 0, 0, 0);
+    eng.hush = 1;
+    return 1;
+}
 static void save_tick(uint32_t now)
 {
-    uint32_t obj;
-    int rc;
+    if (save_loud(now))
+        return;
     if (!sv.want || sv.held || plat_keys() || plat_buttons() || !pl_quiet(&eng) || ms_since(now, sv.touched) < SAVE_STILL
         || (sv.retry && (int32_t)(now - sv.retry) < 0)) {
         sv.dark_at = 0;
@@ -168,20 +209,7 @@ static void save_tick(uint32_t now)
     }
     if (ms_since(now, sv.dark_at) < SAVE_DARK)
         return;
-    obj = sv.want >> OBJ_SCENES & 1u ? OBJ_SCENES : OBJ_SETTINGS;          /* one, then look again: a key may be down by now */
-    rc = obj == OBJ_SCENES ? plat_store_save(obj, user, sizeof user) : plat_store_save(obj, &set, sizeof set);
-    if (rc) {
-        sv.retry = (now + 5000u) | 1u;
-        app_say("NOT SAVED YET", "TRYING AGAIN SOON");
-        return;
-    }
-    sv.retry = 0;
-    sv.want &= (uint8_t)~(1u << obj);
-    sv.done++;
-    if (obj == OBJ_SCENES && sv.tell) {
-        sv.tell = 0;
-        app_say("SAVED", "SAFE TO SWITCH OFF");
-    }
+    (void)save_write(sv.want >> OBJ_SCENES & 1u ? OBJ_SCENES : OBJ_SETTINGS, now);       /* one, then look again: a key may be down by now */
 }
 
 /* the panel's speed. AUTO: M-VAVE's own 12 MHz on FM-1s with the newer flash, where the newer panels mostly are, and
@@ -409,6 +437,7 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "rec")) *got = ui.rec;
     else if (!strcmp(what, "chord")) *got = eng.pg_deg + 1;
     else if (!strcmp(what, "init")) *got = !strcmp(cur.name, "INIT");
+    else if (!strcmp(what, "hush")) *got = eng.hush;
     else if (!strcmp(what, "quiet")) *got = pl_quiet(&eng);
     else if (!strcmp(what, "zoom")) *got = ui.zoom;
     else if (!strcmp(what, "big")) *got = plat_ms() < ui.big_until;

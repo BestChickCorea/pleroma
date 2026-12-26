@@ -6,7 +6,7 @@
 
 #define APP_NAME "PLEROMA"
 #ifndef APP_VERSION                      /* the one place for the version. X.Y.Z, or X.Y.Z-beta, is a release; -dev is not */
-#define APP_VERSION "0.5.1-beta"
+#define APP_VERSION "0.5.2-beta"
 #endif
 #define APP_SPLASH_RGB RGB(126, 232, 160)
 #define APP_BLOCK 128u                   /* 2.9 ms, the engine's block */

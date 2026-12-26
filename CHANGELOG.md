@@ -2,6 +2,19 @@
 
 Changes to Pleroma, newest first. Each release's own notes are in [docs/release-notes.md](docs/release-notes.md).
 
+## 0.5.2-beta - 2026-12-25
+
+### Fixed
+
+- **A scene saved while something sounds is written at once.** It waited for silence, so with PLAY or the latch on it stayed KEPT, and
+  switching off lost it. The sound is held down for a moment, everything that waits is written in that one pause, and it comes
+  up again; the notes and the rhythm go on underneath. Settings changed on their own still wait for silence.
+
+### Tests
+
+- The dip: down and up in 8 ms without a step, and the sound after it bit for bit what it would have been. Saves with a key held, with
+  PLAY on, with SAVE held down, and with a flash that fails.
+
 ## 0.5.1-beta - 2026-12-25
 
 ### Faster

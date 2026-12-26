@@ -274,7 +274,7 @@ const TOOLS = [
       await mine(); await whole(`loading ${names[slot]}`); await pl.load(slot);
       return `Loaded ${names[slot]}.`;
     } },
-  { name: 'save_scene', title: 'Save the sound', destroy: true, description: 'Saves the sound as one of the person\'s sixteen scenes, for good, over what is there. Only when they ask, and to the place they choose. It is written once the sound stops.', props: { scene: { type: 'string', description: 'U01 to U16' }, name: { type: 'string', maxLength: 13, description: 'letters, digits and spaces; as it is without' }, replace: { type: 'boolean', description: 'true only if the person agreed to lose the scene that is there' } }, need: ['scene'],
+  { name: 'save_scene', title: 'Save the sound', destroy: true, description: 'Saves the sound as one of the person\'s sixteen scenes, for good, over what is there. Only when they ask, and to the place they choose. It is written at once; if something plays, the sound dips for a moment.', props: { scene: { type: 'string', description: 'U01 to U16' }, name: { type: 'string', maxLength: 13, description: 'letters, digits and spaces; as it is without' }, replace: { type: 'boolean', description: 'true only if the person agreed to lose the scene that is there' } }, need: ['scene'],
     async run({ scene, name, replace }) {
       const slot = slotOf(scene), u = slot - pl.factory;
       if (u < 0) throw new Error('F01 to F16 are built in: save to U01 to U16.');
@@ -282,7 +282,7 @@ const TOOLS = [
       if (!/ EMPTY$/.test(was) && !replace) throw new Error(`${was} is there already and would be lost. Ask the person, then give replace, or choose an empty place.`);
       await mine(); await pl.save(u, name ?? ''); await wait(400);
       const st = await pl.state(), now = (await pl.names())[slot];
-      return `Kept as ${now}.${st.unwritten ? ` It plays from memory and is written once ${st.notes ? 'the sound stops (use stop)' : 'the FM-1 has been still for a moment'}. They shouldn't switch off before its screen says SAVED.` : ' Written.'}`;
+      return `Kept as ${now}.${st.unwritten ? ` It plays from memory and is being written now${st.notes ? ': the sound dips for a moment' : ''}. (Before Pleroma 0.5.2 it waits for silence: use stop.) They shouldn't switch off before its screen says SAVED.` : ' Written.'}`;
     } },
   { name: 'reference', title: 'How the controls shape the sound', read: true, off: true, description: `Notes on what the controls do to the sound, what to turn for words like "warmer", and recipes. Topics: ${Object.keys(REFERENCE).join(', ')}.`, props: { topic: { type: 'string', enum: Object.keys(REFERENCE) } },
     async run({ topic = 'overview' }) { if (!Object.hasOwn(REFERENCE, topic)) throw new Error(`Topics: ${Object.keys(REFERENCE).join(', ')}.`); return REFERENCE[topic]; } },

@@ -1,4 +1,5 @@
-# the flash is never written while there is anything to hear, a key is down or the panel is in use
+# the flash is never written by itself while there is anything to hear, a key is down or the panel is in use. A scene the player
+# saves makes its own short pause
 wait 700
 turn SELECT 5
 wait 60
@@ -14,19 +15,18 @@ expect saving 0
 expect slot 16
 expect edited 0
 expect waiting 1
-wait 3000
-expect waiting 1
+# the sound is held down for it, with the key still held: both objects in one pause, then it is up again
+wait 100
 expect store_tries 0
-# let go: the echo and the room still ring
-key 7 up
-wait 900
-expect quiet 0
-expect store_tries 0
-wait 12000
-expect quiet 1
+wait 400
 expect waiting 0
 expect saves 2
 expect store_writes 2
+expect store_tries 2
+expect hush 0
+expect notes 1
+key 7 up
+wait 12000
 # no write without a reason
 wait 5000
 expect store_writes 2
@@ -60,3 +60,46 @@ expect waiting 0
 reboot
 wait 700
 expect octave 0
+# PLAY goes on for hours: a save is written all the same, and the octave changed before it with it. PLAY goes on
+tap PLAY
+wait 200
+tap OCT+
+wait 3000
+expect waiting 1
+tap SAVE
+tap SAVE
+wait 700
+expect waiting 0
+expect play 1
+expect notes 4
+expect hush 0
+# a write that fails under it: the sound comes back, and it doesn't dip again every five seconds
+flash_fail 1
+tap SAVE
+tap SAVE
+wait 700
+expect waiting 1
+expect hush 0
+expect notes 4
+wait 12000
+expect waiting 1
+flash_fail 0
+wait 6000
+expect waiting 1
+tap PLAY
+wait 12000
+expect waiting 0
+# SAVE held down: it waits for the finger
+tap PLAY
+wait 200
+tap SAVE
+press SAVE
+wait 1000
+expect waiting 1
+release SAVE
+wait 700
+expect waiting 0
+tap PLAY
+reboot
+wait 700
+expect octave 1

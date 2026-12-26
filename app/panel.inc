@@ -84,10 +84,11 @@ static void save_store(void)
     ui.saving = 0;
     save_ask(OBJ_SCENES);
     save_ask(OBJ_SETTINGS);
-    sv.tell = 1;
+    sv.tell = sv.loud = 1;
+    sv.asked = plat_ms();
     slot_name(set.slot, t);
     put(t + 3, " KEPT");
-    app_say(t, pl_quiet(&eng) ? "SAVING" : "WRITTEN WHEN THE SOUND STOPS");
+    app_say(t, pl_quiet(&eng) ? "SAVING" : "SAVING: THE SOUND DIPS");
 }
 static int32_t glo_get(uint32_t g)
 {

@@ -70,7 +70,7 @@ Left is dark and right is bright. Low is calm and high is noisy. A clock keeps p
 - **Expressive over MIDI:** velocity, sustain pedal, pitch bend and mod wheel.
 - **Slow swells and long tails:** a note can take 5 seconds to come and 10 to go, its grains and all.
 - **Effects with character:** drive, an old sampler's crunch, an echo that wobbles or keeps time, and space. A compressor keeps it even, and a limiter keeps it clean.
-- **16 scenes to start from**, and 16 places for your own. Saving waits for silence, so it never clicks.
+- **16 scenes to start from**, and 16 places for your own. Save while it plays: the sound dips for a moment, without a click.
 - **Easy on the eyes:** phthalo green, and seven more color themes on [Base16](https://github.com/tinted-theming/home) lines. Large print, low motion, and text for a screen reader.
 
 ## Your first minute

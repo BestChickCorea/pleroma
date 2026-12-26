@@ -1,7 +1,7 @@
 <!-- What was tried on a real FM-1 and with which build, and what was not. Update it before each release. -->
-# Pleroma 0.5.1-beta
+# Pleroma 0.5.2-beta
 
-**This is a beta. One real FM-1 has run 0.5.0-beta; 0.5.1 has been tested on a computer only.** [Play it in your browser](https://bestchickcorea.github.io/pleroma/emu/): that is the firmware itself, with sound.
+**This is a beta. One real FM-1 has run 0.5.0-beta; 0.5.1 has run on it too, and its knobs feel quicker. 0.5.2 has been tested on a computer only.** [Play it in your browser](https://bestchickcorea.github.io/pleroma/emu/): that is the firmware itself, with sound.
 To try it on an FM-1 is at your own risk. Make a full copy with [M-Flasher](https://github.com/jvitkauskas/m-flasher) first.
 
 ### New
@@ -18,6 +18,7 @@ To try it on an FM-1 is at your own risk. Make a full copy with [M-Flasher](http
 
 ### Fixed
 
+* Saving while something plays: the sound dips for a moment and the scene is written, instead of waiting for silence.
 * The screen sends only what changed, so knobs and buttons wait less.
 * The circle on the map follows the mod wheel.
 * HITS no longer goes past STEPS.
@@ -55,6 +56,7 @@ More in the [changelog](https://github.com/BestChickCorea/pleroma/blob/main/CHAN
 - [ ] By ear: the loudness, and no click when new keys take the place of fading ones
 - [ ] Saved scenes carried over from an earlier version (on a computer only)
 - [ ] Every key, knob and button by hand; pressure on the lowest 20 keys
+- [ ] A save with PLAY on: one short, clean dip, and the scene there after a power-off
 - [ ] A saved scene still there after a power-off, with no click or flash while it is written
 - [ ] The screen's colors: an older panel, and a newer one (GLO, SCREEN SPEED if it shows noise)
 - [ ] The Controls tab over USB in Chrome

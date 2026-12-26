@@ -496,6 +496,26 @@ int main(int argc, char **argv)
         }
         for (i = 0; i < P_N; i++) OK(heard[i], "%s is never heard%s", PARAM[i].name, called[i] ? " (and called idle)" : "");
     }
+    /* held down for a save: down and up without a click, all quiet between, and the notes as if nothing had been */
+    {
+        static pl_t a;
+        static pl_mem_t am;
+        uint32_t down = 0, wrong = 0, at = 0, n;
+        float last = 1;
+        plain();
+        e.s.p[P_PICK] = PICK_LOOP, e.s.p[P_ECHO] = 50, e.s.p[P_SPACE] = 50;
+        pl_init(&a, &am); a.s = e.s;
+        for (i = 0; i < 1200; i++) {
+            if (i == 3) { pl_note_on(&e, 48); pl_note_on(&a, 48); pl_note_on(&e, 55); pl_note_on(&a, 55); }
+            if (i == 400) e.hush = 1;
+            if (i == 460) { OK(e.hushed >= (uint32_t)(.06f * PL_SR), "not down after 0.17 s: %u", e.hushed); OK(!pl_quiet(&e), "held down is taken for silence"); e.hush = 0; }
+            pl_block(&e); pl_block(&a);
+            if (i >= 403 && i < 460) for (t = 0; t < PL_BLOCK; t++) down += e.l[t] != 0 || e.r[t] != 0;
+            if (i < 400 || i >= 463) wrong += memcmp(e.l, a.l, sizeof e.l) != 0 || memcmp(e.r, a.r, sizeof e.r) != 0;
+            else for (t = 0; t < PL_BLOCK; t++) if (fabsf(a.l[t]) > .02f) { const float g = e.l[t] / a.l[t]; n = i * PL_BLOCK + t; OK(g >= -.001f && g <= 1.001f && (!at || fabsf(g - last) < (float)(n - at) / 353 + .001f), "a step in the dip: %.3f to %.3f in %u", last, g, n - at); last = g, at = n; }
+        }
+        OK(!down && !wrong, "held down: %u samples heard, %u blocks changed around it", down, wrong);
+    }
     /* anything at all: 3,000 random settings, with notes and scenes coming and going */
     pl_init(&e, &m);
     srand(3);
