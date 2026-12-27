@@ -4,8 +4,8 @@
 **Pleroma is a plugin too: a VST3 and an Audio Unit, for macOS and Windows.** The same sound engine, with the whole map and every
 control in one window, no FM-1 needed. The firmware sounds and works as it did in 0.5.2-beta.
 
-**This is a beta.** The plugin has passed its own tests, and the checks that Apple and plugin makers use, on a Mac and a Windows PC at GitHub.
-Nobody has played it in a DAW yet. For the firmware, one real FM-1 has run 0.5; [play it in your browser](https://bestchickcorea.github.io/pleroma/emu/) first.
+**This is a beta.** The plugin has passed its own tests, and the checks that Apple and plugin makers use, on an Intel Mac and a Windows PC at GitHub.
+It is built for Apple chips too, but has not run on one yet, and nobody has played it in a DAW yet. For the firmware, one real FM-1 has run 0.5; [play it in your browser](https://bestchickcorea.github.io/pleroma/emu/) first.
 To try it on an FM-1 is at your own risk. Make a full copy with [M-Flasher](https://github.com/jvitkauskas/m-flasher) first.
 
 ### The plugin
