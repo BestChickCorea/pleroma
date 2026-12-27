@@ -68,7 +68,7 @@ jobs:
   # the same installer on an Apple chip, when GitHub has one free. A release doesn't wait for it
   apple-chip:
     needs: macos
-    if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+    if: ${{ github.event_name == 'push' && !startsWith(github.ref, 'refs/tags/') }}
     continue-on-error: true
     runs-on: macos-latest
     timeout-minutes: 30
