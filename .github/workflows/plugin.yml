@@ -17,8 +17,9 @@ env:
   PLUGINVAL: https://github.com/Tracktion/pluginval/releases/download/v1.0.4/pluginval_
 
 jobs:
+  # an Intel Mac: GitHub runs short of the Apple ones, and then drops the job. It builds for both chips
   macos:
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
@@ -64,6 +65,30 @@ jobs:
         if: always()
         with: { name: plugin-pictures, path: shots/ }
 
+  # the same installer on an Apple chip, when GitHub has one free. A release doesn't wait for it
+  apple-chip:
+    needs: macos
+    if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+    continue-on-error: true
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: plugin-macos }
+      - name: Install it, auval, pluginval
+        run: |
+          set -euo pipefail
+          uname -m
+          sudo installer -pkg Pleroma-*-macOS.pkg -target /
+          killall -9 AudioComponentRegistrar || true
+          auval -v aumu Plrm Bchc > au.txt 2>&1 || { tail -60 au.txt; exit 1; }
+          tail -4 au.txt
+          curl -sSfL "${PLUGINVAL}macOS.zip" -o pv.zip && unzip -q pv.zip
+          for p in /Library/Audio/Plug-Ins/VST3/Pleroma.vst3 /Library/Audio/Plug-Ins/Components/Pleroma.component; do
+            pluginval.app/Contents/MacOS/pluginval --strictness-level 10 --timeout-ms 300000 --validate "$p" > pv.txt 2>&1 || { tail -60 pv.txt; exit 1; }
+            tail -2 pv.txt
+          done
+
   windows:
     runs-on: windows-latest
     timeout-minutes: 45
@@ -84,7 +109,7 @@ jobs:
       - name: pluginval
         run: |
           set -euo pipefail
-          curl -sSfL "${PLUGINVAL}Windows.zip" -o pv.zip && unzip -q pv.zip
+          curl -sSfL "${PLUGINVAL}Windows.zip" -o pv.zip && 7z x -bso0 pv.zip
           ./pluginval.exe --strictness-level 10 --timeout-ms 300000 --validate "$(find build/plugin -name Pleroma.vst3 -type d | head -1)" > pv.txt 2>&1 || { tail -60 pv.txt; exit 1; }
           tail -2 pv.txt
       - name: Package
