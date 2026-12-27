@@ -7,19 +7,28 @@ cd "$(dirname "$0")/../.."
 v=$(sed -n 's/^#define APP_VERSION "\(.*\)"/\1/p' app/app.h)
 a=build/plugin/Pleroma_artefacts/Release
 rm -rf build/pkg build/out
-mkdir -p build/pkg/root/Library/Audio/Plug-Ins/Components build/pkg/root/Library/Audio/Plug-Ins/VST3 build/pkg/root/Applications build/pkg/res build/out
-cp -R "$a/AU/Pleroma.component" build/pkg/root/Library/Audio/Plug-Ins/Components/
-cp -R "$a/VST3/Pleroma.vst3" build/pkg/root/Library/Audio/Plug-Ins/VST3/
-cp -R "$a/Standalone/Pleroma.app" build/pkg/root/Applications/
-for b in build/pkg/root/Library/Audio/Plug-Ins/*/Pleroma.* build/pkg/root/Applications/Pleroma.app; do codesign --force --deep --sign - "$b"; done
+mkdir -p build/pkg/res build/out
 cp plugin/dist/README.txt build/pkg/res/readme.txt
 cp LICENSE build/pkg/res/license.txt
-# (not relocatable: an old copy elsewhere must not draw the new one to it)
-pkgbuild --analyze --root build/pkg/root build/pkg/parts.plist >/dev/null
-i=0
-while /usr/libexec/PlistBuddy -c "Set :$i:BundleIsRelocatable false" build/pkg/parts.plist 2>/dev/null; do i=$((i + 1)); done
-pkgbuild --root build/pkg/root --component-plist build/pkg/parts.plist --identifier io.github.bestchickcorea.pleroma.pkg \
-  --version "${v%%-*}" --install-location / build/pkg/pleroma.pkg >/dev/null
+
+# one package for each: they share one bundle identifier (JUCE's way), and in one package the installer left the Audio Unit out
+part() {   # NAME, what it is, the folder it goes to
+  mkdir -p "build/pkg/$1$3"
+  cp -R "$2" "build/pkg/$1$3/"
+  codesign --force --deep --sign - "build/pkg/$1$3/$(basename "$2")"
+  pkgbuild --analyze --root "build/pkg/$1" "build/pkg/$1.plist" >/dev/null
+  # it goes there and nowhere else, whatever other copy macOS knows of, and over an older or a newer one
+  for k in BundleIsRelocatable BundleIsVersionChecked; do
+    /usr/libexec/PlistBuddy -c "Delete :0:$k" "build/pkg/$1.plist" 2>/dev/null || true
+    /usr/libexec/PlistBuddy -c "Add :0:$k bool false" "build/pkg/$1.plist"
+  done
+  pkgbuild --root "build/pkg/$1" --component-plist "build/pkg/$1.plist" --identifier "io.github.bestchickcorea.pleroma.pkg.$1" \
+    --version "${v%%-*}" --install-location / "build/pkg/$1.pkg" >/dev/null
+}
+part au "$a/AU/Pleroma.component" /Library/Audio/Plug-Ins/Components
+part vst3 "$a/VST3/Pleroma.vst3" /Library/Audio/Plug-Ins/VST3
+part app "$a/Standalone/Pleroma.app" /Applications
+
 cat > build/pkg/dist.xml <<X
 <?xml version="1.0" encoding="utf-8"?>
 <installer-gui-script minSpecVersion="1">
@@ -29,8 +38,10 @@ cat > build/pkg/dist.xml <<X
   <options customize="never" require-scripts="false" hostArchitectures="arm64,x86_64"/>
   <volume-check><allowed-os-versions><os-version min="11.0"/></allowed-os-versions></volume-check>
   <choices-outline><line choice="all"/></choices-outline>
-  <choice id="all" title="Pleroma"><pkg-ref id="io.github.bestchickcorea.pleroma.pkg"/></choice>
-  <pkg-ref id="io.github.bestchickcorea.pleroma.pkg" version="${v%%-*}">pleroma.pkg</pkg-ref>
+  <choice id="all" title="Pleroma">
+$(for n in au vst3 app; do echo "    <pkg-ref id=\"io.github.bestchickcorea.pleroma.pkg.$n\"/>"; done)
+  </choice>
+$(for n in au vst3 app; do echo "  <pkg-ref id=\"io.github.bestchickcorea.pleroma.pkg.$n\" version=\"${v%%-*}\">$n.pkg</pkg-ref>"; done)
 </installer-gui-script>
 X
 productbuild --distribution build/pkg/dist.xml --resources build/pkg/res --package-path build/pkg "build/out/Pleroma-$v-macOS.pkg" >/dev/null

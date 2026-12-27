@@ -38,7 +38,7 @@ jobs:
       - name: Installed from the package, as a person would
         run: |
           set -euo pipefail
-          sudo installer -pkg build/out/Pleroma-*-macOS.pkg -target /
+          for again in 1 2; do sudo installer -pkg build/out/Pleroma-*-macOS.pkg -target /; done
           ls -d /Library/Audio/Plug-Ins/Components/Pleroma.component /Library/Audio/Plug-Ins/VST3/Pleroma.vst3 /Applications/Pleroma.app
           for b in /Library/Audio/Plug-Ins/Components/Pleroma.component /Library/Audio/Plug-Ins/VST3/Pleroma.vst3 /Applications/Pleroma.app; do
             codesign --verify --deep --strict "$b"
