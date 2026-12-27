@@ -28,6 +28,7 @@ th, td { text-align: left; vertical-align: top; padding: 7px 10px; border-bottom
 th { color: var(--dim); }
 kbd { font: 13px ui-monospace, monospace; background: var(--code); border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; }
 figure { margin: 14px 0; display: flex; gap: 18px; align-items: flex-start; flex-wrap: wrap; }
+img.wide { display: block; width: 100%; height: auto; border-radius: 8px; }
 figure img { width: 240px; height: 240px; image-rendering: pixelated; border-radius: 6px; box-shadow: 0 0 0 8px #111; margin: 8px; }
 figcaption { flex: 1 1 260px; }
 footer { margin-top: 48px; color: var(--dim); font-size: 14px; border-top: 1px solid var(--line); padding-top: 12px; }
@@ -36,7 +37,7 @@ footer { margin-top: 48px; color: var(--dim); font-size: 14px; border-top: 1px s
 <body>
 <div class="wrap">
 <nav class="toc" aria-label="Contents"><ol>
-<li><a href="#start">Quick start</a></li><li><a href="#map">The map</a></li><li><a href="#pick">Picking grains</a></li><li><a href="#grain">The grains</a></li><li><a href="#rhythm">Rhythm</a></li><li><a href="#chords">Chord progressions</a></li><li><a href="#notes">Keys and scales</a></li><li><a href="#engines">Five engines</a></li><li><a href="#waves">Wavetables</a></li><li><a href="#fx">Effects</a></li><li><a href="#play">Playing</a></li><li><a href="#scenes">Scenes and saving</a></li><li><a href="#panel">The panel</a></li><li><a href="#controls">Controls on a computer</a></li><li><a href="#claude">Asking Claude</a></li><li><a href="#see">Easier to see</a></li><li><a href="#midi">MIDI</a></li><li><a href="#install">Install, and go back</a></li><li><a href="#wrong">If something goes wrong</a></li><li><a href="#spec">Specifications</a></li>
+<li><a href="#start">Quick start</a></li><li><a href="#map">The map</a></li><li><a href="#pick">Picking grains</a></li><li><a href="#grain">The grains</a></li><li><a href="#rhythm">Rhythm</a></li><li><a href="#chords">Chord progressions</a></li><li><a href="#notes">Keys and scales</a></li><li><a href="#engines">Five engines</a></li><li><a href="#waves">Wavetables</a></li><li><a href="#fx">Effects</a></li><li><a href="#play">Playing</a></li><li><a href="#scenes">Scenes and saving</a></li><li><a href="#panel">The panel</a></li><li><a href="#controls">Controls on a computer</a></li><li><a href="#plugin">The plugin</a></li><li><a href="#claude">Asking Claude</a></li><li><a href="#see">Easier to see</a></li><li><a href="#midi">MIDI</a></li><li><a href="#install">Install, and go back</a></li><li><a href="#wrong">If something goes wrong</a></li><li><a href="#spec">Specifications</a></li>
 </ol></nav>
 <main>
 <h1>Pleroma</h1>
@@ -114,6 +115,24 @@ footer { margin-top: 48px; color: var(--dim); font-size: 14px; border-top: 1px s
 <ul><li><b>The map.</b> Drag the cursor anywhere. The marks flash as they play.</li><li><b>Where it is.</b> Beside each name is its knob, and beside each title the button that opens its page, so you can find it again on the FM-1.</li><li><b>Wavetables.</b> All 128 pictures at once. Press one to light it, or a name for its whole family.</li><li><b>Undo</b> takes back the last thing you did on the page. ↺ puts one control back as it was saved.</li><li><b>Compare</b> is SEL + FX: the scene as saved, then yours again.</li><li><b>Save</b> asks for a U place and a name. Press Stop, and wait until it says Saved.</li></ul>
 <h3>Every control</h3>
 <div class="t">{{CONTROLS}}</div>
+
+<h2 id="plugin">The plugin</h2>
+<p>The same synth inside your DAW, as a VST3 and an Audio Unit, for macOS and Windows. It needs no FM-1. <a href="https://bestchickcorea.github.io/pleroma/#plugin">Download it</a>.</p>
+<p><img class="wide" src="img/plugin.png" alt="The plugin's window: the map with its cursor and circle on the left, and knobs in groups on the right"></p>
+<h3>Install it on a Mac</h3>
+<ol><li>Open the .pkg. macOS won't open it the first time, because it isn't signed with a paid Apple certificate: press <b>Done</b>.</li><li>Go to <b>System Settings &gt; Privacy &amp; Security</b>, scroll down, and press <b>Open Anyway</b>.</li><li>Follow the installer. Then open your DAW again, or have it scan for plugins.</li></ol>
+<p>It puts in the Audio Unit, for Logic and GarageBand, the VST3, for most other DAWs, and an app that plays without one. macOS 11 or later.</p>
+<h3>Install it on Windows</h3>
+<ol><li>Unzip it, and copy <b>Pleroma.vst3</b> into <b>C:\Program Files\Common Files\VST3</b>.</li><li>Have your DAW scan for plugins.</li></ol>
+<p>Pleroma.exe is the same synth without a DAW. If Windows says it doesn't know who made it, press <b>More info</b>, then <b>Run anyway</b>. Windows 10 or later, 64-bit.</p>
+<h3>What is different</h3>
+<div class="t"><table>
+<tr><th>In the plugin</th><th>How it works</th></tr>
+<tr><td>The map</td><td>Click or drag, and the cursor goes there. The mouse wheel makes the circle wider or smaller</td></tr>
+<tr><td>Host tempo</td><td>On, the tempo is your project's, and while it plays the steps fall on its beats. Off, TEMPO is the knob's</td></tr>
+<tr><td>Scenes</td><td>The arrows go through the 16 built in. Your own are files, in Documents, Pleroma Scenes. The FM-1 can't read them, nor the plugin the FM-1's</td></tr>
+<tr><td>Saving</td><td>Your project keeps the sound as you left it</td></tr>
+<tr><td>Knobs</td><td>Double-click one to put it back. All of them can be automated</td></tr></table></div>
 
 <h2 id="claude">Asking Claude</h2>
 <p>Pleroma has a helper for the Claude desktop app. Say what you want to hear, and it works the FM-1 for you, live.</p>

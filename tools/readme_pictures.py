@@ -84,7 +84,7 @@ with sync_playwright() as p:
     g = b.new_page(viewport={"width": 1200, "height": 540}, device_scale_factor=2)
     g.set_content(banner(uri(device))); g.wait_for_timeout(400); (out / "banner.png").write_bytes(b"")
     Image.open(io.BytesIO(g.screenshot())).convert("RGB").quantize(256, dither=Image.Dither.NONE).save(out / "banner.png")
-    for text, name, first in (("▶&ensp;Play it now", "play", True), ("Install it", "install", False), ("All the controls", "controls-button", False), ("Read the guide", "guide-button", False)):
+    for text, name, first in (("▶&ensp;Play it now", "play", True), ("Install it", "install", False), ("All the controls", "controls-button", False), ("Read the guide", "guide-button", False), ("Get the plugin", "plugin-button", False)):
         g.set_content(button(text, first)); g.locator("#b").screenshot(path=str(out / f"{name}.png"), omit_background=True)
     b.close()
 for f in sorted(out.iterdir()):

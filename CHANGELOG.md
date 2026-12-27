@@ -2,6 +2,18 @@
 
 Changes to Pleroma, newest first. Each release's own notes are in [docs/release-notes.md](docs/release-notes.md).
 
+## 0.6.0-beta - 2026-12-26
+
+### Added
+
+- **The plugin:** a VST3 and an Audio Unit, and an app, for macOS and Windows, around the firmware's own engine. All 48 controls can be
+  automated; the tempo and the steps can follow the host. `plugin/`, built and tested on GitHub with each release.
+- The web page, the guide, the installer and the emulator lead to it.
+
+### Changed
+
+- The firmware is as in 0.5.2. The names of the controls and the color themes moved to files that the plugin reads too.
+
 ## 0.5.2-beta - 2026-12-25
 
 ### Fixed

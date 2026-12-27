@@ -1,10 +1,25 @@
 <!-- What was tried on a real FM-1 and with which build, and what was not. Update it before each release. -->
-# Pleroma 0.5.2-beta
+# Pleroma 0.6.0-beta
 
-**This is a beta. One real FM-1 has run 0.5.0-beta; 0.5.1 has run on it too, and its knobs feel quicker. 0.5.2 has been tested on a computer only.** [Play it in your browser](https://bestchickcorea.github.io/pleroma/emu/): that is the firmware itself, with sound.
+**Pleroma is a plugin too: a VST3 and an Audio Unit, for macOS and Windows.** The same sound engine, with the whole map and every
+control in one window, no FM-1 needed. The firmware sounds and works as it did in 0.5.2-beta.
+
+**This is a beta.** The plugin has passed its own tests, and the checks that Apple and plugin makers use, on a Mac and a Windows PC at GitHub.
+Nobody has played it in a DAW yet. For the firmware, one real FM-1 has run 0.5; [play it in your browser](https://bestchickcorea.github.io/pleroma/emu/) first.
 To try it on an FM-1 is at your own risk. Make a full copy with [M-Flasher](https://github.com/jvitkauskas/m-flasher) first.
 
-### New
+### The plugin
+
+* **macOS 11 or later:** `Pleroma-0.6.0-beta-macOS.pkg`. It installs the Audio Unit, the VST3 and an app. It isn't signed with a paid Apple
+  certificate, so open it once, press Done, then go to System Settings, Privacy & Security, and press Open Anyway.
+* **Windows 10 or later, 64-bit:** `Pleroma-0.6.0-beta-Windows.zip`. Copy `Pleroma.vst3` into `C:\Program Files\Common Files\VST3`.
+* It follows your project's tempo and lays the steps on its beats. Every knob can be automated.
+* It has the 16 scenes, the 128 waves, the chord progressions and the 8 color themes. Your own scenes are files; the FM-1 can't read them yet.
+* It is built with [JUCE](https://juce.com), so the plugin as a whole is under the AGPL-3.0. Pleroma's own source stays MPL-2.0.
+
+[How to install and use it](https://bestchickcorea.github.io/pleroma/manual/#plugin)
+
+### New in 0.5
 
 * **Chord progressions from one key.** Press ARP three times, choose a progression, and hold a key: it is home, and the chords
   follow. 13 to choose from, DRIFT, which makes them up as it goes, or your own: press REC and play them in. [How it works](https://bestchickcorea.github.io/pleroma/manual/#chords)
@@ -16,7 +31,7 @@ To try it on an FM-1 is at your own risk. Make a full copy with [M-Flasher](http
 * **An echo in time.** ECHO TIME, on the second FX page, follows the tempo. The built-in scenes with a rhythm use it.
 * The helper for Claude, Pleroma.mcpb, knows about chords. If you have it already, install the new one over it.
 
-### Fixed
+### Fixed in 0.5
 
 * Saving while something plays: the sound dips for a moment and the scene is written, instead of waiting for silence.
 * The screen sends only what changed, so knobs and buttons wait less.
@@ -44,6 +59,9 @@ More in the [changelog](https://github.com/BestChickCorea/pleroma/blob/main/CHAN
 
 ### Tested on a computer, with this version
 
+* The plugin: the same sound at every buffer size, in tune at every sample rate from 44.1 to 192 kHz, steps on the project's beats at five
+  tempos and through loops, its state saved and restored, two at once, and random settings. Then pluginval at its strictest, on macOS
+  and Windows, and Apple's auval.
 * The engine: pitch, every patch over the keyboard, rhythms, scales, chords, progressions, the compressor and limiter, fades, the echo's time, notes and latch,
   shedding, MIDI clock, one core against two bit for bit, and 3,000 random settings.
 * The panel, saving only in silence, a failed write, and power-off, in the simulator, twice: once with a clock that turns in the middle of a frame.

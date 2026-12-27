@@ -219,6 +219,9 @@ def main():
   .fwbox code { font-size: 12px; }
 </style>""")
     html = one(html, "web/installer.html", f"<title>Install · {name}</title>", f"<title>Back up and install · {name}</title>")
+    # (no FM-1? the plugin)
+    html = one(html, "web/installer.html", f"<h1>Back up and install {name}</h1>\n  {fwbox}", f"<h1>Back up and install {name}</h1>\n  {fwbox}\n  "
+               '<p class="small">This is for the FM-1 itself. For a VST3 or Audio Unit in your DAW, <a href="https://bestchickcorea.github.io/pleroma/#plugin">get the plugin</a>.</p>')
     html = one(html, "web/installer.html", 'href="../"', f'href="{GUIDE}"')
     html = one(html, "web/installer.html", "<head>", "<head>\n" + embed_fetch({pkg_name: raw, boot_name: boot.read_bytes()}))
     if "../fonts/fonts.css" in html:

@@ -4,7 +4,8 @@
 <a href="https://bestchickcorea.github.io/pleroma/emu/"><img src="docs/readme/play.png" height="50" alt="Play it now"></a>&nbsp;
 <a href="https://bestchickcorea.github.io/pleroma/install/"><img src="docs/readme/install.png" height="50" alt="Install it"></a>&nbsp;
 <a href="https://bestchickcorea.github.io/pleroma/emu/#controls"><img src="docs/readme/controls-button.png" height="50" alt="All the controls"></a>&nbsp;
-<a href="https://bestchickcorea.github.io/pleroma/manual/"><img src="docs/readme/guide-button.png" height="50" alt="Read the guide"></a>
+<a href="https://bestchickcorea.github.io/pleroma/manual/"><img src="docs/readme/guide-button.png" height="50" alt="Read the guide"></a>&nbsp;
+<a href="https://bestchickcorea.github.io/pleroma/#plugin"><img src="docs/readme/plugin-button.png" height="50" alt="Get the plugin"></a>
 </p>
 
 <p align="center"><b>Turn the M-VAVE FM-1 into a grain synthesizer with no samples in it.</b><br>
@@ -36,6 +37,14 @@ A quick start, then every page: the map, rhythm, scales, engines, wavetables and
 </td>
 </tr>
 </table>
+
+## In your DAW
+
+<p align="center"><a href="https://bestchickcorea.github.io/pleroma/#plugin"><img src="docs/img/plugin.png" width="900" alt="The plugin's window: the map with its cursor and circle on the left, and knobs in groups on the right"></a></p>
+
+The same sound engine as a **VST3 and an Audio Unit**, for macOS and Windows. No FM-1 needed. It follows your project's tempo, and every knob can be automated.
+
+**[Get the plugin](https://bestchickcorea.github.io/pleroma/#plugin)** · [How to install it](https://bestchickcorea.github.io/pleroma/manual/#plugin)
 
 ## Shape it by asking
 
@@ -95,7 +104,11 @@ Left is dark and right is bright. Low is calm and high is noisy. A clock keeps p
     ./build.sh                                # every test, then everything into site/
     tests/run_tests.sh                        # the tests alone
 
-It needs Python with Pillow (and numpy, to check the generated files), a C compiler, and Julius Vitkauskas's
+The plugin builds on its own, with CMake; it fetches [JUCE](https://juce.com):
+
+    cmake -S plugin -B build/plugin -DCMAKE_BUILD_TYPE=Release && cmake --build build/plugin
+
+The rest needs Python with Pillow (and numpy, to check the generated files), a C compiler, and Julius Vitkauskas's
 [pi32v2-llvm](https://github.com/jvitkauskas/pi32v2-llvm): `FM1B_OPEN_TC` is its `bin/`, tested with 23.1.8-4. The emulator
 needs Emscripten, or clang with a WASI C library.
 
@@ -109,6 +122,7 @@ needs Emscripten, or clang with a WASI C library.
 | `app/app.c`, `themes.inc`, `screen.inc`, `panel.inc` | The app on fm1-base: storage and the saver, colors, pages, controls |
 | `app/tests/`, `tests/` | Simulator scripts; the engine's tests; the emulator's; what 0.2.1 stored, to upgrade from |
 | `app/remote.inc`, `web/control/` | The controls over USB, and the page that shows them |
+| `plugin/`, `tests/plugin/` | The VST3 and Audio Unit around the same engine, and its tests |
 | `tools/pleroma-mcp/` | The helper for Claude, a Model Context Protocol server, and its tests |
 | `web/`, `docs/guide.html`, `tools/make_*` | The pages and what fills them in |
 | `base/` | fm1-base, a submodule |
@@ -120,4 +134,5 @@ A new map: `tools/generate_corpus.py --seed 8`, then `./build.sh`.
 [fm1-base](https://github.com/charlesvestal/fm1-base) and its felucca-bsp (MPL-2.0), and Julius Vitkauskas's pi32v2-llvm. The idea of playing a
 map of sounds comes from IRCAM's CataRT. The package carries three files from JieLi's AC79 SDK (Apache-2.0), as every FM-1 package does.
 
-Unofficial: not made or endorsed by M-VAVE. MPL-2.0.
+Unofficial: not made or endorsed by M-VAVE. MPL-2.0. The plugin is built with JUCE under the AGPL-3.0, so the built plugin as a whole is
+under the [AGPL-3.0](https://www.gnu.org/licenses/agpl-3.0.html). VST is a registered trademark of Steinberg Media Technologies GmbH.
